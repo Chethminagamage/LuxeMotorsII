@@ -11,20 +11,40 @@ class AdminMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Ensure the user is authenticated and has the 'admin' user_type
-        if (Auth::check() && Auth::user()->user_type === 'admin') {
-            return $next($request);
-        }
-
-        // Return JSON response for API requests
-        if ($request->expectsJson() || $request->is('api/*')) {
+        // For API requests, check Sanctum authentication
+        if ($request->is('api/*') || $request->expectsJson()) {
+            // Check if user is authenticated via Sanctum
+            if (Auth::guard('sanctum')->check()) {
+                $user = Auth::guard('sanctum')->user();
+                if ($user && $user->user_type === 'admin') {
+                    return $next($request);
+                }
+            }
+            
             return response()->json([
                 'success' => false,
-                'message' => 'Admin access required'
+                'message' => 'Admin access required',
+                'debug' => [
+                    'auth_check' => Auth::check(),
+                    'sanctum_check' => Auth::guard('sanctum')->check(),
+                    'user' => Auth::user() ? ['id' => Auth::user()->id, 'type' => Auth::user()->user_type] : null
+                ]
             ], 403);
         }
+        
+        // For web requests, check admin guard
+        if (Auth::guard('admin')->check()) {
+            $user = Auth::guard('admin')->user();
+            if ($user && $user->user_type === 'admin') {
+                return $next($request);
+            } else {
+                // User is authenticated but not an admin
+                Auth::guard('admin')->logout();
+                return redirect()->route('admin.login')->with('error', 'Admin access required.');
+            }
+        }
 
-        // Redirect to the admin login page if not an admin
-        return redirect()->route('admin.login')->with('error', 'Unauthorized access.');
+        // Not authenticated - redirect to admin login
+        return redirect()->route('admin.login')->with('error', 'Please login to access admin area.');
     }
 }

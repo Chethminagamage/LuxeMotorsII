@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Order;
 use App\Models\Cart;
-use App\Models\OrderStatus;
 use App\Http\Resources\OrderResource;
 use Illuminate\Support\Facades\DB;
 
@@ -25,7 +24,15 @@ class OrderController extends Controller
         } else {
             // Regular users can only see their own orders
             if (!$request->user()->hasRole('admin')) {
-                $query->where('customer_id', $request->user()->id);
+                $user = $request->user();
+                $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+                
+                if ($customer) {
+                    $query->where('customer_id', $customer->id);
+                } else {
+                    // If no customer record, return empty result
+                    $query->where('customer_id', -1);
+                }
             }
         }
 
@@ -62,7 +69,18 @@ class OrderController extends Controller
         ]);
 
         $user = $request->user();
-        $cart = Cart::with(['items.product'])->where('customer_id', $user->id)->first();
+        
+        // Get customer record
+        $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+        
+        if (!$customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer profile not found. Please contact support.'
+            ], 404);
+        }
+        
+        $cart = Cart::with(['items.product'])->where('customer_id', $customer->id)->first();
 
         if (!$cart || $cart->items->isEmpty()) {
             return response()->json(['message' => 'Cart is empty'], 422);
@@ -85,34 +103,33 @@ class OrderController extends Controller
                 return $item->quantity * $item->product->price;
             });
 
-            // Get pending status
-            $pendingStatus = OrderStatus::where('name', 'pending')->first();
-
             // Create order
             $order = Order::create([
-                'customer_id' => $user->id,
-                'order_number' => $this->generateOrderNumber(),
-                'total_amount' => $totalAmount,
-                'status_id' => $pendingStatus->id,
+                'customer_id' => $customer->id,
+                'order_date' => now(),
+                'total' => $totalAmount,
+                'subtotal' => $totalAmount, // For now, same as total (no tax/shipping)
+                'tax_amount' => 0,
+                'shipping_amount' => 0,
+                'status' => 'pending',
                 'shipping_address_id' => $validated['shipping_address_id'],
-                'notes' => $validated['notes'] ?? null,
+                'special_instructions' => $validated['notes'] ?? null,
             ]);
 
             // Create order items
             foreach ($cart->items as $cartItem) {
                 $order->items()->create([
                     'product_id' => $cartItem->product_id,
-                    'quantity' => $cartItem->quantity,
+                    'qty' => $cartItem->quantity,
                     'unit_price' => $cartItem->product->price,
-                    'total_price' => $cartItem->quantity * $cartItem->product->price,
+                    'subtotal' => $cartItem->quantity * $cartItem->product->price,
                 ]);
             }
 
             // Create payment record
             $order->payment()->create([
                 'amount' => $totalAmount,
-                'method' => $validated['payment_method'],
-                'status' => 'pending'
+                'method' => $validated['payment_method']
             ]);
 
             // Clear cart
@@ -138,8 +155,13 @@ class OrderController extends Controller
     public function show(Request $request, Order $order)
     {
         // Check if user can view this order
-        if (!$request->user()->hasRole('admin') && $order->customer_id !== $request->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+        if (!$request->user()->hasRole('admin')) {
+            $user = $request->user();
+            $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+            
+            if (!$customer || $order->customer_id !== $customer->id) {
+                return response()->json(['message' => 'Unauthorized'], 403);
+            }
         }
 
         $order->load(['customer', 'items.product.primaryImage', 'status', 'payment', 'shippingAddress']);
@@ -154,13 +176,12 @@ class OrderController extends Controller
     public function updateStatus(Request $request, Order $order)
     {
         $validated = $request->validate([
-            'status' => 'required|string|exists:order_statuses,name'
+            'status' => 'required|string|in:pending,confirmed,processing,shipped,delivered,cancelled'
         ]);
 
-        $newStatus = OrderStatus::where('name', $validated['status'])->first();
-        $order->update(['status_id' => $newStatus->id]);
+        $order->update(['status' => $validated['status']]);
 
-        $order->load(['customer', 'items.product', 'status']);
+        $order->load(['customer', 'items.product']);
         
         return new OrderResource($order);
     }
@@ -172,36 +193,28 @@ class OrderController extends Controller
     public function cancel(Request $request, Order $order)
     {
         // Check if user can cancel this order
-        if (!$request->user()->hasRole('admin') && $order->customer_id !== $request->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+        if (!$request->user()->hasRole('admin')) {
+            $user = $request->user();
+            $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+            
+            if (!$customer || $order->customer_id !== $customer->id) {
+                return response()->json(['message' => 'Unauthorized'], 403);
+            }
         }
 
         // Check if order can be cancelled
-        $currentStatus = $order->status->name;
+        $currentStatus = $order->status;
         if (!in_array($currentStatus, ['pending', 'confirmed'])) {
             return response()->json([
                 'message' => 'Order cannot be cancelled in current status'
             ], 422);
         }
 
-        $cancelledStatus = OrderStatus::where('name', 'cancelled')->first();
-        $order->update(['status_id' => $cancelledStatus->id]);
+        $order->update(['status' => 'cancelled']);
 
-        $order->load(['customer', 'items.product', 'status']);
+        $order->load(['customer', 'items.product']);
         
         return new OrderResource($order);
-    }
-
-    /**
-     * Generate unique order number.
-     */
-    private function generateOrderNumber(): string
-    {
-        do {
-            $orderNumber = 'LM' . date('Y') . str_pad(mt_rand(1, 999999), 6, '0', STR_PAD_LEFT);
-        } while (Order::where('order_number', $orderNumber)->exists());
-
-        return $orderNumber;
     }
 
     /**
@@ -212,9 +225,9 @@ class OrderController extends Controller
     {
         $stats = [
             'total_orders' => Order::count(),
-            'pending_orders' => Order::whereHas('status', fn($q) => $q->where('name', 'pending'))->count(),
-            'completed_orders' => Order::whereHas('status', fn($q) => $q->where('name', 'delivered'))->count(),
-            'total_revenue' => Order::whereHas('status', fn($q) => $q->where('name', 'delivered'))->sum('total_amount'),
+            'pending_orders' => Order::where('status', 'pending')->count(),
+            'completed_orders' => Order::where('status', 'delivered')->count(),
+            'total_revenue' => Order::where('status', 'delivered')->sum('total'),
             'orders_this_month' => Order::whereMonth('created_at', now()->month)->count(),
         ];
 

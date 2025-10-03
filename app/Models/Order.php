@@ -16,6 +16,14 @@ class Order extends Model
         'customer_id',
         'order_date',
         'total',
+        'subtotal',
+        'tax_amount',
+        'shipping_amount',
+        'shipping_address_id',
+        'status',
+        'email',
+        'phone',
+        'special_instructions',
     ];
 
     /**

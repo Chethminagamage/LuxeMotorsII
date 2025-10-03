@@ -130,4 +130,15 @@ return [
     */
     'api_key' => env('API_KEY', 'luxemotors-default-key-change-in-production'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Order Management Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Configure whether Livewire components should use REST APIs or direct
+    | database access for order management operations.
+    |
+    */
+    'use_order_api' => env('USE_ORDER_API', false),
+
 ];

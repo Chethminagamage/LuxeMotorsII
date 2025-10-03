@@ -11,12 +11,12 @@ class UserMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Ensure the user is authenticated and has the 'customer' user_type
-        if (Auth::check() && Auth::user()->user_type === 'customer') {
+        // Ensure the user is authenticated with customer guard and has the 'customer' user_type
+        if (Auth::guard('customer')->check() && Auth::guard('customer')->user()->user_type === 'customer') {
             return $next($request);
         }
 
         // Redirect to the customer login page if not a customer
-        return redirect()->route('customer.login')->with('error', 'Unauthorized access.');
+        return redirect()->route('login')->with('error', 'Unauthorized access.');
     }
 }

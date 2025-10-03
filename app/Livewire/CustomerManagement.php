@@ -29,10 +29,7 @@ class CustomerManagement extends Component
     // Form properties
     public $name = '';
     public $email = '';
-    public $phone = '';
-    public $address = '';
-    public $date_of_birth = '';
-    public $preferences = '';
+    public $password = '';
 
     // Component modals
     public $showForm = false;
@@ -45,16 +42,32 @@ class CustomerManagement extends Component
     protected $rules = [
         'name' => 'required|min:2|max:255',
         'email' => 'required|email',
-        'phone' => 'nullable|string|max:20',
-        'address' => 'nullable|string|max:500',
-        'date_of_birth' => 'nullable|date',
-        'preferences' => 'nullable|string'
+        'password' => 'nullable|min:6'
     ];
+
+    // Dynamic validation rules
+    protected function rules()
+    {
+        $rules = [
+            'name' => 'required|min:2|max:255',
+            'email' => 'required|email',
+            'username' => 'nullable|string|max:255',
+        ];
+
+        // Password validation - required for new customers, optional for updates
+        if (!$this->editing) {
+            $rules['password'] = 'required|min:6';
+        } else {
+            $rules['password'] = 'nullable|min:6';
+        }
+
+        return $rules;
+    }
 
     public function mount()
     {
         // Ensure only admin users can access this component
-        if (!Auth::check() || Auth::user()->user_type !== 'admin') {
+        if (!Auth::guard('admin')->check() || Auth::guard('admin')->user()->user_type !== 'admin') {
             abort(403, 'Unauthorized');
         }
         
@@ -67,12 +80,21 @@ class CustomerManagement extends Component
     private function getApiToken()
     {
         if (!$this->apiToken) {
-            // Use the default web guard for token creation
-            $user = Auth::user();
-            if ($user && $user->user_type === 'admin') {
-                $this->apiToken = $user->createToken('admin-api-access')->plainTextToken;
-            } else {
-                throw new \Exception('Admin access required');
+            try {
+                // Use the admin guard for token creation
+                $user = Auth::guard('admin')->user();
+                if ($user && $user->user_type === 'admin') {
+                    // Delete existing tokens to prevent accumulation
+                    $user->tokens()->delete();
+                    
+                    // Create new API token
+                    $this->apiToken = $user->createToken('admin-api-access', ['admin:*'])->plainTextToken;
+                } else {
+                    throw new \Exception('Admin access required - User not authenticated or not admin');
+                }
+            } catch (\Exception $e) {
+                \Log::error('Token generation failed: ' . $e->getMessage());
+                throw new \Exception('Failed to generate API token: ' . $e->getMessage());
             }
         }
         return $this->apiToken;
@@ -117,19 +139,25 @@ class CustomerManagement extends Component
             ];
 
             $response = Http::withToken($this->getApiToken())
+                ->timeout(30)
                 ->get($this->getApiUrl() . '?' . http_build_query($queryParams));
 
             if ($response->successful()) {
                 $data = $response->json();
                 $this->customers = $data['data'] ?? [];
-                $this->total = $data['total'] ?? 0;
-                $this->currentPage = $data['current_page'] ?? 1;
-                $this->totalPages = $data['last_page'] ?? 1;
+                $this->total = $data['pagination']['total'] ?? 0;
+                $this->currentPage = $data['pagination']['current_page'] ?? 1;
+                $this->totalPages = $data['pagination']['last_page'] ?? 1;
             } else {
-                session()->flash('error', 'Failed to load customers: ' . $response->body());
+                $errorMessage = 'API Error: ' . $response->status();
+                if ($response->json()) {
+                    $errorMessage .= ' - ' . ($response->json()['message'] ?? 'Unknown error');
+                }
+                session()->flash('error', $errorMessage);
                 $this->customers = [];
             }
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
+            \Log::error('Customer loading failed: ' . $e->getMessage());
             session()->flash('error', 'Error connecting to API: ' . $e->getMessage());
             $this->customers = [];
         }
@@ -160,10 +188,7 @@ class CustomerManagement extends Component
                 $this->editingCustomerId = $customerId;
                 $this->name = $customer['name'];
                 $this->email = $customer['email'];
-                $this->phone = $customer['phone'] ?? '';
-                $this->address = $customer['address'] ?? '';
-                $this->date_of_birth = $customer['date_of_birth'] ?? '';
-                $this->preferences = $customer['preferences'] ?? '';
+                $this->password = ''; // Never populate password field
                 
                 $this->editing = true;
                 $this->showForm = true;
@@ -206,11 +231,12 @@ class CustomerManagement extends Component
             $data = [
                 'name' => $this->name,
                 'email' => $this->email,
-                'phone' => $this->phone,
-                'address' => $this->address,
-                'date_of_birth' => $this->date_of_birth,
-                'preferences' => $this->preferences
             ];
+
+            // Add password to data if provided
+            if (!empty($this->password)) {
+                $data['password'] = $this->password;
+            }
 
             if ($this->editing) {
                 // Update existing customer
@@ -231,8 +257,12 @@ class CustomerManagement extends Component
             } else {
                 $errors = $response->json()['errors'] ?? ['API Error'];
                 foreach ($errors as $field => $messages) {
-                    foreach ($messages as $message) {
-                        $this->addError($field, $message);
+                    if (is_array($messages)) {
+                        foreach ($messages as $message) {
+                            $this->addError($field, $message);
+                        }
+                    } else {
+                        $this->addError($field, $messages);
                     }
                 }
             }
@@ -287,12 +317,10 @@ class CustomerManagement extends Component
     {
         $this->name = '';
         $this->email = '';
-        $this->phone = '';
-        $this->address = '';
-        $this->date_of_birth = '';
-        $this->preferences = '';
+        $this->password = '';
         $this->editing = false;
         $this->editingCustomerId = null;
+        $this->resetErrorBag();
     }
 
     /**

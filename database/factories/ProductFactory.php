@@ -38,8 +38,10 @@ class ProductFactory extends Factory
             'model' => $this->faker->randomElement($availableModels),
             'year' => $this->faker->numberBetween(2018, 2024),
             'price' => $this->faker->numberBetween(50000, 3000000), // $50k to $3M
-            'odometer_km' => $this->faker->numberBetween(0, 50000),
+            'mileage' => $this->faker->numberBetween(0, 50000),
             'status' => $this->faker->randomElement(['available', 'sold', 'reserved', 'maintenance']),
+            'name' => 'BMW X5', // Default name for tests
+            'stock_quantity' => 10, // Default stock for tests
             'created_at' => now(),
             'updated_at' => now(),
         ];

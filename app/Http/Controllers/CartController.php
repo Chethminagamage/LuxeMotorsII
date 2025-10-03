@@ -17,8 +17,19 @@ class CartController extends Controller
     public function show(Request $request)
     {
         $user = $request->user();
+        
+        // Get customer record
+        $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+        
+        if (!$customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer profile not found. Please contact support.'
+            ], 404);
+        }
+        
         $cart = Cart::with(['items.product.primaryImage'])
-            ->firstOrCreate(['customer_id' => $user->id]);
+            ->firstOrCreate(['customer_id' => $customer->id]);
             
         return new CartResource($cart);
     }
@@ -35,7 +46,18 @@ class CartController extends Controller
         ]);
 
         $user = $request->user();
-        $cart = Cart::firstOrCreate(['customer_id' => $user->id]);
+        
+        // Get or create customer record
+        $customer = \App\Models\Customer::firstOrCreate(['user_id' => $user->id]);
+        
+        if (!$customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer profile not found. Please contact support.'
+            ], 404);
+        }
+        
+        $cart = Cart::firstOrCreate(['customer_id' => $customer->id]);
 
         // Check if item already exists in cart
         $existingItem = $cart->items()->where('product_id', $validated['product_id'])->first();
@@ -63,8 +85,18 @@ class CartController extends Controller
      */
     public function updateItem(Request $request, CartItem $cartItem)
     {
+        $user = $request->user();
+        $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+        
+        if (!$customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer profile not found. Please contact support.'
+            ], 404);
+        }
+        
         // Ensure the cart item belongs to the authenticated user
-        if ($cartItem->cart->customer_id !== $request->user()->id) {
+        if ($cartItem->cart->customer_id !== $customer->id) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -86,8 +118,18 @@ class CartController extends Controller
      */
     public function removeItem(Request $request, CartItem $cartItem)
     {
+        $user = $request->user();
+        $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+        
+        if (!$customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer profile not found. Please contact support.'
+            ], 404);
+        }
+        
         // Ensure the cart item belongs to the authenticated user
-        if ($cartItem->cart->customer_id !== $request->user()->id) {
+        if ($cartItem->cart->customer_id !== $customer->id) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -107,7 +149,16 @@ class CartController extends Controller
     public function clear(Request $request)
     {
         $user = $request->user();
-        $cart = Cart::where('customer_id', $user->id)->first();
+        $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+        
+        if (!$customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Customer profile not found. Please contact support.'
+            ], 404);
+        }
+        
+        $cart = Cart::where('customer_id', $customer->id)->first();
         
         if ($cart) {
             $cart->items()->delete();
@@ -124,8 +175,18 @@ class CartController extends Controller
     public function summary(Request $request)
     {
         $user = $request->user();
+        $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+        
+        if (!$customer) {
+            return response()->json([
+                'total_items' => 0,
+                'total_price' => 0,
+                'items_count' => 0
+            ]);
+        }
+        
         $cart = Cart::with(['items.product'])
-            ->where('customer_id', $user->id)
+            ->where('customer_id', $customer->id)
             ->first();
 
         if (!$cart) {
@@ -146,5 +207,61 @@ class CartController extends Controller
             'total_price' => $totalPrice,
             'items_count' => $cart->items->count()
         ]);
+    }
+
+    /**
+     * Display the cart page.
+     */
+    public function index()
+    {
+        return view('cart.index');
+    }
+
+    /**
+     * Update quantity of a cart item.
+     */
+    public function updateQuantity(Request $request, CartItem $item)
+    {
+        $request->validate([
+            'quantity' => 'required|integer|min:1|max:10'
+        ]);
+        
+        $item->update(['quantity' => $request->quantity]);
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Cart updated successfully'
+        ]);
+    }
+
+    /**
+     * Remove an item from the cart (web version).
+     */
+    public function removeItemWeb(CartItem $item)
+    {
+        $item->delete();
+        
+        return redirect()->route('cart.index')->with('success', 'Item removed from cart');
+    }
+
+    /**
+     * Clear the entire cart (web version).
+     */
+    public function clearWeb()
+    {
+        $user = auth()->user();
+        $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+        
+        if (!$customer) {
+            return redirect()->route('cart.index')->with('error', 'Customer profile not found. Please contact support.');
+        }
+        
+        $cart = Cart::where('customer_id', $customer->id)->first();
+        
+        if ($cart) {
+            $cart->items()->delete();
+        }
+        
+        return redirect()->route('cart.index')->with('success', 'Cart cleared successfully');
     }
 }

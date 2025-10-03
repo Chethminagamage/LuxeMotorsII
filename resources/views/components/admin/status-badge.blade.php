@@ -1,6 +1,10 @@
 @props(['status'])
 
 @php
+// Handle both string status and array/object status from OrderResource
+$statusValue = is_array($status) ? ($status['value'] ?? $status) : $status;
+$statusLabel = is_array($status) ? ($status['label'] ?? ucfirst($statusValue)) : ucfirst($statusValue);
+
 $statusConfig = [
     'pending' => [
         'class' => 'bg-yellow-100 text-yellow-800',
@@ -32,9 +36,9 @@ $statusConfig = [
     ]
 ];
 
-$config = $statusConfig[$status] ?? [
+$config = $statusConfig[$statusValue] ?? [
     'class' => 'bg-gray-100 text-gray-800',
-    'label' => ucfirst($status)
+    'label' => $statusLabel
 ];
 @endphp
 

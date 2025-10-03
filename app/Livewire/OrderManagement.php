@@ -19,17 +19,74 @@ class OrderManagement extends Component
     public $selectedOrder = null;
     public $showOrderDetails = false;
     public $newStatus = '';
+    
+    public $orders = [];
+    public $meta = [];
+    public $loading = false;
 
     protected $paginationTheme = 'tailwind';
+
+    public function mount()
+    {
+        $this->loadOrders();
+    }
 
     public function updatingSearch()
     {
         $this->resetPage();
+        $this->loadOrders();
     }
 
     public function updatingStatusFilter()
     {
         $this->resetPage();
+        $this->loadOrders();
+    }
+
+    public function loadOrders()
+    {
+        try {
+            $this->loading = true;
+            
+            $query = Order::with(['customer.user', 'items', 'shippingAddress']);
+
+            // Apply search filter
+            if (!empty($this->search)) {
+                $query->where(function ($q) {
+                    $q->where('id', 'like', "%{$this->search}%")
+                      ->orWhereHas('customer.user', function ($userQuery) {
+                          $userQuery->where('name', 'like', "%{$this->search}%")
+                                  ->orWhere('email', 'like', "%{$this->search}%");
+                      });
+                });
+            }
+
+            // Apply status filter
+            if ($this->statusFilter !== 'all' && !empty($this->statusFilter)) {
+                $query->where('status', $this->statusFilter);
+            }
+
+            // Apply sorting
+            $query->orderBy($this->sortField, $this->sortDirection);
+
+            // Get paginated results
+            $paginatedOrders = $query->paginate(15);
+            
+            $this->orders = $paginatedOrders->items();
+            $this->meta = [
+                'current_page' => $paginatedOrders->currentPage(),
+                'last_page' => $paginatedOrders->lastPage(),
+                'per_page' => $paginatedOrders->perPage(),
+                'total' => $paginatedOrders->total(),
+            ];
+
+        } catch (\Exception $e) {
+            session()->flash('error', 'Failed to load orders: ' . $e->getMessage());
+            $this->orders = [];
+            \Log::error('Order loading error: ' . $e->getMessage());
+        } finally {
+            $this->loading = false;
+        }
     }
 
     public function sortBy($field)
@@ -41,14 +98,17 @@ class OrderManagement extends Component
             $this->sortDirection = 'asc';
         }
         $this->resetPage();
+        $this->loadOrders();
     }
 
     public function viewOrder($orderId)
     {
-        $this->selectedOrder = Order::with(['customer.user', 'items'])
-            ->findOrFail($orderId);
-        $this->newStatus = 'pending'; // Default status
-        $this->showOrderDetails = true;
+        try {
+            $this->selectedOrder = Order::with(['customer.user', 'items', 'shippingAddress'])->findOrFail($orderId);
+            $this->showOrderDetails = true;
+        } catch (\Exception $e) {
+            session()->flash('error', 'Order not found');
+        }
     }
 
     public function closeOrderDetails()
@@ -58,47 +118,73 @@ class OrderManagement extends Component
         $this->newStatus = '';
     }
 
-    public function updateOrderStatus()
+    public function updateOrderStatus($orderId, $newStatus)
     {
-        if (!$this->selectedOrder || !$this->newStatus) {
-            return;
+        try {
+            $order = Order::findOrFail($orderId);
+            $order->update(['status' => $newStatus]);
+            
+            session()->flash('message', 'Order status updated successfully');
+            $this->loadOrders();
+            
+            // Update selected order if it's being viewed
+            if ($this->selectedOrder && $this->selectedOrder->id == $orderId) {
+                $this->selectedOrder = $order->fresh(['customer.user', 'items', 'shippingAddress']);
+            }
+            
+        } catch (\Exception $e) {
+            session()->flash('error', 'Failed to update order status');
         }
-
-        // For now, we'll store status in a simple way since we don't have order_status_id field
-        // This would need to be updated when you add a proper status system
-        
-        session()->flash('message', 'Order status update functionality will be implemented when status system is added!');
     }
 
-    public function getOrdersProperty()
+    public function deleteOrder($orderId)
     {
-        $query = Order::with(['customer.user'])
-            ->when($this->search, function ($q) {
-                $q->where('id', 'like', '%' . $this->search . '%')
-                  ->orWhereHas('customer.user', function ($userQuery) {
-                      $userQuery->where('name', 'like', '%' . $this->search . '%')
-                                ->orWhere('email', 'like', '%' . $this->search . '%');
-                  });
-            })
-            ->orderBy($this->sortField, $this->sortDirection);
+        try {
+            $order = Order::findOrFail($orderId);
+            
+            // Delete associated order items first
+            $order->items()->delete();
+            
+            // Delete the order
+            $order->delete();
+            
+            session()->flash('message', 'Order deleted successfully');
+            $this->loadOrders();
+            
+            // Close modal if deleted order was being viewed
+            if ($this->selectedOrder && $this->selectedOrder->id == $orderId) {
+                $this->closeOrderDetails();
+            }
+            
+        } catch (\Exception $e) {
+            session()->flash('error', 'Failed to delete order');
+        }
+    }
 
-        return $query->paginate(15);
+    public function resetFilters()
+    {
+        $this->search = '';
+        $this->statusFilter = 'all';
+        $this->resetPage();
+        $this->loadOrders();
     }
 
     public function getOrderStatusesProperty()
     {
-        // Return simple status array since OrderStatus model might not have data
         return collect([
-            (object)['id' => 'pending', 'name' => 'Pending'],
-            (object)['id' => 'processing', 'name' => 'Processing'],
-            (object)['id' => 'shipped', 'name' => 'Shipped'],
-            (object)['id' => 'delivered', 'name' => 'Delivered'],
-            (object)['id' => 'cancelled', 'name' => 'Cancelled'],
+            (object)['id' => 'pending', 'name' => 'Pending', 'color' => 'yellow'],
+            (object)['id' => 'processing', 'name' => 'Processing', 'color' => 'blue'],
+            (object)['id' => 'shipped', 'name' => 'Shipped', 'color' => 'indigo'],
+            (object)['id' => 'delivered', 'name' => 'Delivered', 'color' => 'green'],
+            (object)['id' => 'cancelled', 'name' => 'Cancelled', 'color' => 'red'],
         ]);
     }
 
     public function render()
     {
+        // Load orders for display
+        $this->loadOrders();
+        
         return view('livewire.order-management', [
             'orders' => $this->orders,
             'orderStatuses' => $this->orderStatuses

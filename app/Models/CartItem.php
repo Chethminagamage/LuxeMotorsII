@@ -11,6 +11,7 @@ class CartItem extends Model
         'cart_id',
         'product_id', 
         'quantity',
+        'price',
     ];
 
     /**
@@ -22,10 +23,21 @@ class CartItem extends Model
     }
 
     /**
-     * CartItem refers to a Product
+     * Get product details from MongoDB
+     * Note: We don't use a traditional Eloquent relationship since products are in MongoDB
      */
-    public function product(): BelongsTo
+    public function getProductDetails()
     {
-        return $this->belongsTo(Product::class);
+        if (!$this->product_id) {
+            return null;
+        }
+        
+        try {
+            return \DB::connection('mongodb')->collection('vehicles')
+                ->where('_id', new \MongoDB\BSON\ObjectId($this->product_id))
+                ->first();
+        } catch (\Exception $e) {
+            return null;
+        }
     }
 }

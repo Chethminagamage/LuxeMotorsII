@@ -11,22 +11,33 @@ class OrderResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'order_number' => $this->order_number,
-            'customer_id' => $this->customer_id,
-            'status' => $this->whenLoaded('status', fn() => $this->status->name),
-            'status_display' => $this->whenLoaded('status', fn() => ucwords(str_replace('_', ' ', $this->status->name))),
-            'total_amount' => $this->total_amount,
-            'formatted_total' => '$' . number_format($this->total_amount / 100, 2), // Assuming cents
-            'notes' => $this->notes,
-            'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
-            'updated_at' => $this->updated_at?->format('Y-m-d H:i:s'),
-            
-            // Conditional relationships
-            'customer' => new CustomerResource($this->whenLoaded('customer')),
-            'items' => OrderItemResource::collection($this->whenLoaded('items')),
-            'items_count' => $this->whenCounted('items'),
-            'payment' => new PaymentResource($this->whenLoaded('payment')),
-            'shipping_address' => new AddressResource($this->whenLoaded('shippingAddress')),
+            'order_number' => '#' . $this->id,
+            'customer' => [
+                'id' => $this->customer->id ?? null,
+                'name' => $this->customer->name ?? 'N/A',
+                'email' => $this->customer->email ?? 'N/A',
+            ],
+            'status' => $this->status,
+            'status_label' => ucfirst($this->status),
+            'total' => [
+                'raw' => $this->total,
+                'formatted' => '$' . number_format($this->total, 2),
+            ],
+            'order_date' => [
+                'raw' => $this->created_at,
+                'formatted' => $this->created_at->format('M d, Y'),
+                'human' => $this->created_at->diffForHumans(),
+            ],
+            'addresses' => [
+                'shipping' => $this->shipping_address ? json_decode($this->shipping_address, true) : null,
+                'billing' => $this->billing_address ? json_decode($this->billing_address, true) : null,
+            ],
+            'items' => OrderItemResource::collection($this->whenLoaded('orderItems')),
+            'items_count' => $this->whenLoaded('orderItems', function () {
+                return $this->orderItems->count();
+            }),
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

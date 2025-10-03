@@ -36,7 +36,7 @@ class AdminSettings extends Component
     {
         $this->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:admins,email,' . $this->admin->id,
+            'email' => 'required|email|unique:users,email,' . $this->admin->id,
         ]);
 
         $this->admin->update([
@@ -77,6 +77,6 @@ class AdminSettings extends Component
 
     public function render()
     {
-        return view('livewire.admin-settings')->layout('components.layouts.admin');
+        return view('livewire.admin-settings');
     }
 }

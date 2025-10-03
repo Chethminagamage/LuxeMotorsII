@@ -15,7 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Register route middleware aliases
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
+            'user' => \App\Http\Middleware\UserMiddleware::class,
             'api.key' => \App\Http\Middleware\ApiKeyMiddleware::class,
+            'auth.admin' => \App\Http\Middleware\AdminAuthenticate::class,
+            'recaptcha' => \App\Http\Middleware\RecaptchaMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

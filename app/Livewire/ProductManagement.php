@@ -6,8 +6,10 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use Livewire\WithFileUploads;
 use App\Models\Product;
+use App\Models\MongoDB\Product as MongoProduct;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ProductManagement extends Component
 {
@@ -89,22 +91,47 @@ class ProductManagement extends Component
     public function mount()
     {
         // Ensure only admin users can access this component
-        if (!Auth::check() || Auth::user()->user_type !== 'admin') {
+        if (!Auth::guard('admin')->check() || Auth::guard('admin')->user()->user_type !== 'admin') {
             abort(403, 'Unauthorized');
         }
     }
 
     public function render()
     {
-        $products = Product::query()
-            ->when($this->search, function ($query) {
-                $query->where('brand', 'like', '%' . $this->search . '%')
-                      ->orWhere('model', 'like', '%' . $this->search . '%')
-                      ->orWhere('year', 'like', '%' . $this->search . '%');
-            })
-            ->orderBy($this->sortField, $this->sortDirection)
-            ->paginate(10);
-
+        // Load products from MongoDB instead of MySQL
+        $filters = [
+            'status' => 'available',
+            'per_page' => 10
+        ];
+        
+        // Add search filter if provided
+        if ($this->search) {
+            $filters['search'] = $this->search;
+        }
+        
+        // Build MongoDB query with filters
+        $query = MongoProduct::query();
+        
+        // Apply search filter
+        if (!empty($this->search)) {
+            $query->where(function($q) {
+                $q->where('brand', 'like', "%{$this->search}%")
+                  ->orWhere('model', 'like', "%{$this->search}%")
+                  ->orWhere('description', 'like', "%{$this->search}%");
+            });
+        }
+        
+        // Apply status filter
+        if (!empty($this->statusFilter)) {
+            $query->where('status', $this->statusFilter);
+        }
+        
+        // Apply sorting
+        $query->orderBy($this->sortField, $this->sortDirection);
+        
+        // Get paginated products from MongoDB
+        $products = $query->paginate(10);
+        
         return view('livewire.product-management', compact('products'))
             ->layout('components.admin.layout');
     }
@@ -128,32 +155,32 @@ class ProductManagement extends Component
 
     public function edit($productId)
     {
-        $product = Product::findOrFail($productId);
+        $product = MongoProduct::findOrFail($productId);
         $this->editingProductId = $productId;
         
-        // Basic info
-        $this->brand = $product->brand;
-        $this->model = $product->model;
-        $this->year = $product->year;
-        $this->price = $product->price;
-        $this->status = $product->status;
+        // Populate form with MongoDB product data (simplified structure)
+        $this->brand = $product->brand ?? '';
+        $this->model = $product->model ?? '';
+        $this->year = $product->year ?? '';
+        $this->price = $product->price ?? 0; // No conversion needed - stored as decimal
+        $this->status = $product->status ?? 'available';
         
         // Vehicle specifications
-        $this->mileage = $product->mileage;
-        $this->engine = $product->engine;
-        $this->fuel_type = $product->fuel_type;
-        $this->gearbox = $product->gearbox;
-        $this->drive = $product->drive;
+        $this->mileage = $product->mileage ?? 0;
+        $this->engine = $product->engine ?? '';
+        $this->fuel_type = $product->fuel_type ?? '';
+        $this->gearbox = $product->gearbox ?? '';
+        $this->drive = $product->drive ?? '';
         
         // Vehicle details
-        $this->description = $product->description;
+        $this->description = $product->description ?? '';
         $this->location = $product->location ?? 'Colombo, Sri Lanka';
-        $this->publish_on_site = $product->publish_on_site ?? true;
-        $this->feature_vehicle = $product->feature_vehicle ?? false;
-        $this->color = $product->color;
-        $this->doors = $product->doors;
-        $this->seats = $product->seats;
-        $this->body_type = $product->body_type;
+        $this->publish_on_site = (bool) ($product->publish_on_site ?? true);
+        $this->feature_vehicle = (bool) ($product->feature_vehicle ?? false);
+        $this->color = $product->color ?? '';
+        $this->doors = $product->doors ?? 4;
+        $this->seats = $product->seats ?? 5;
+        $this->body_type = $product->body_type ?? '';
         
         $this->editing = true;
         $this->showForm = true;
@@ -221,31 +248,76 @@ class ProductManagement extends Component
             $vehicleData['gallery_images'] = $galleryImagePaths;
         }
 
+        // Convert to MongoDB format
+        $mongoData = $this->convertToMongoFormat($vehicleData, $mainImagePath, $galleryImagePaths);
+        
         if ($this->editing) {
-            $product = Product::findOrFail($this->editingProductId);
+            $product = MongoProduct::findOrFail($this->editingProductId);
             
-            // Only update image fields if new images were uploaded
+            // For updates, only update images if new ones were uploaded
             if (!$mainImagePath) {
-                unset($vehicleData['main_image']);
+                unset($mongoData['main_image']);
             }
             if (empty($galleryImagePaths)) {
-                unset($vehicleData['gallery_images']);
+                unset($mongoData['gallery_images']);
             }
             
-            $product->update($vehicleData);
-            session()->flash('message', 'Vehicle updated successfully!');
+            $product->update($mongoData);
+            session()->flash('message', 'Vehicle updated successfully in MongoDB!');
         } else {
-            Product::create($vehicleData);
-            session()->flash('message', 'Vehicle added successfully!');
+            MongoProduct::create($mongoData);
+            session()->flash('message', 'Vehicle added successfully to MongoDB!');
         }
 
         $this->resetForm();
         $this->showForm = false;
     }
 
+    private function convertToMongoFormat($vehicleData, $mainImagePath, $galleryImagePaths)
+    {
+        // Create simplified MongoDB format matching MySQL structure
+        $mongoData = [
+            'admin_id' => Auth::id(),
+            'brand' => $vehicleData['brand'],
+            'model' => $vehicleData['model'],
+            'year' => (int) $vehicleData['year'],
+            'price' => (float) $vehicleData['price'],
+            'status' => $vehicleData['status'],
+            
+            // Vehicle specifications
+            'mileage' => $vehicleData['mileage'] ? (int) $vehicleData['mileage'] : 0,
+            'engine' => $vehicleData['engine'] ?: '',
+            'fuel_type' => $vehicleData['fuel_type'] ?: '',
+            'gearbox' => $vehicleData['gearbox'] ?: '',
+            'drive' => $vehicleData['drive'] ?: '',
+            
+            // Images
+            'main_image' => $mainImagePath ?: '',
+            'gallery_images' => $galleryImagePaths ?: [],
+            
+            // Vehicle details
+            'description' => $vehicleData['description'] ?: '',
+            'location' => $vehicleData['location'] ?: 'Colombo, Sri Lanka',
+            'publish_on_site' => (bool) ($vehicleData['publish_on_site'] ?? true),
+            'feature_vehicle' => (bool) ($vehicleData['feature_vehicle'] ?? false),
+            'color' => $vehicleData['color'] ?: '',
+            'doors' => $vehicleData['doors'] ? (int) $vehicleData['doors'] : 0,
+            'seats' => $vehicleData['seats'] ? (int) $vehicleData['seats'] : 0,
+            'body_type' => $vehicleData['body_type'] ?: '',
+            
+            // MongoDB analytics fields
+            'view_count' => 0,
+            'inquiry_count' => 0,
+            'average_rating' => 0.0,
+            'review_count' => 0,
+        ];
+        
+        return $mongoData;
+    }
+
     public function view($productId)
     {
-        $this->viewingProduct = Product::findOrFail($productId);
+        $this->viewingProduct = MongoProduct::findOrFail($productId);
         $this->showView = true;
     }
 
@@ -257,15 +329,18 @@ class ProductManagement extends Component
 
     public function delete($productId)
     {
-        $product = Product::findOrFail($productId);
+        $product = MongoProduct::findOrFail($productId);
         
-        // Delete associated images if they exist
-        if ($product->main_image) {
+        // Delete associated images if they exist (simplified format)
+        if ($product->main_image && Storage::disk('public')->exists($product->main_image)) {
             Storage::disk('public')->delete($product->main_image);
         }
-        if ($product->gallery_images) {
+        
+        if ($product->gallery_images && is_array($product->gallery_images)) {
             foreach ($product->gallery_images as $imagePath) {
-                Storage::disk('public')->delete($imagePath);
+                if (Storage::disk('public')->exists($imagePath)) {
+                    Storage::disk('public')->delete($imagePath);
+                }
             }
         }
         

@@ -20,7 +20,7 @@
             <div class="flex-1">
                 <input wire:model.live="search" 
                        type="text" 
-                       placeholder="Search by brand, model, or year..." 
+                       placeholder="Search by brand or model..." 
                        class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-admin-blue focus:border-transparent">
             </div>
             <button wire:click="showCreateForm" 
@@ -403,12 +403,16 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($products as $product)
-                        <tr class="hover:bg-gray-50" wire:key="product-{{ $product->id }}">
+                        <tr class="hover:bg-gray-50" wire:key="product-{{ $product->_id ?? $product->id }}">
                             <!-- Image -->
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="w-16 h-16 rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center">
-                                    @if($product->main_image)
+                                    @if($product->main_image ?? false)
                                         <img src="{{ asset('storage/' . $product->main_image) }}" 
+                                             alt="{{ $product->brand }} {{ $product->model }}" 
+                                             class="w-full h-full object-cover">
+                                    @elseif(isset($product->gallery_images) && is_array($product->gallery_images) && count($product->gallery_images) > 0)
+                                        <img src="{{ asset('storage/' . $product->gallery_images[0]) }}" 
                                              alt="{{ $product->brand }} {{ $product->model }}" 
                                              class="w-full h-full object-cover">
                                     @else
@@ -422,15 +426,23 @@
                             <!-- Vehicle -->
                             <td class="px-6 py-4">
                                 <div class="text-sm font-medium text-gray-900">{{ $product->brand }} {{ $product->model }}</div>
-                                <div class="text-sm text-gray-500">{{ $product->year }} • {{ $product->color ?: 'Color not specified' }}</div>
-                                @if($product->location)
-                                    <div class="text-xs text-gray-400">📍 {{ $product->location }}</div>
+                                <div class="text-sm text-gray-500">{{ $product->year }} • 
+                                    {{ is_array($product->exterior_color ?? null) ? ($product->exterior_color['name'] ?? 'Color not specified') : ($product->color ?? 'Color not specified') }}
+                                </div>
+                                @php
+                                    $location = is_array($product->location ?? null) ? ($product->location['address'] ?? $product->location['city'] ?? null) : ($product->location ?? null);
+                                @endphp
+                                @if($location)
+                                    <div class="text-xs text-gray-400">📍 {{ $location }}</div>
                                 @endif
                             </td>
 
                             <!-- Price -->
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">${{ number_format($product->price, 0) }}</div>
+                                @php
+                                    $price = isset($product->price) && is_numeric($product->price) ? $product->price : 0;
+                                @endphp
+                                <div class="text-sm font-medium text-gray-900">${{ number_format($price, 0) }}</div>
                                 @if($product->mileage)
                                     <div class="text-sm text-gray-500">{{ number_format($product->mileage) }} km</div>
                                 @endif
@@ -439,14 +451,18 @@
                             <!-- Specifications -->
                             <td class="px-6 py-4">
                                 <div class="text-sm text-gray-900">
-                                    @if($product->engine)
-                                        <div>🔧 {{ $product->engine }}</div>
+                                    @php
+                                        $engine = is_array($product->engine ?? null) ? ($product->engine['type'] ?? '') : ($product->engine ?? '');
+                                        $transmission = $product->transmission ?? $product->gearbox ?? '';
+                                    @endphp
+                                    @if($engine)
+                                        <div>• {{ $engine }}</div>
                                     @endif
                                     @if($product->fuel_type)
-                                        <div>⛽ {{ $product->fuel_type }}</div>
+                                        <div>• {{ $product->fuel_type }}</div>
                                     @endif
-                                    @if($product->gearbox)
-                                        <div>⚙️ {{ $product->gearbox }}</div>
+                                    @if($transmission)
+                                        <div>• {{ $transmission }}</div>
                                     @endif
                                     @if($product->body_type)
                                         <div class="text-xs text-gray-500">{{ $product->body_type }}
@@ -465,7 +481,11 @@
                             <!-- Settings -->
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                 <div class="flex flex-col space-y-1">
-                                    @if($product->publish_on_site)
+                                    @php
+                                        $isPublished = $product->publish_on_site ?? ($product->status === 'available');
+                                        $isFeatured = $product->feature_vehicle ?? ($product->popularity_score > 0);
+                                    @endphp
+                                    @if($isPublished)
                                         <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
                                             Published
                                         </span>
@@ -474,19 +494,23 @@
                                             Draft
                                         </span>
                                     @endif
-                                    @if($product->feature_vehicle)
+                                    @if($isFeatured)
                                         <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                                            ⭐ Featured
+                                            Featured
                                         </span>
                                     @endif
+
                                 </div>
                             </td>
 
                             <!-- Actions -->
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <div class="flex space-x-2" wire:key="actions-{{ $product->id }}">
-                                    <button wire:click.prevent="view({{ $product->id }})" 
-                                            wire:key="view-btn-{{ $product->id }}"
+                                @php
+                                    $productId = $product->_id ?? $product->id;
+                                @endphp
+                                <div class="flex space-x-2" wire:key="actions-{{ $productId }}">
+                                    <button wire:click.prevent="view('{{ $productId }}')" 
+                                            wire:key="view-btn-{{ $productId }}"
                                             wire:loading.attr="disabled"
                                             wire:target="view"
                                             class="inline-flex items-center px-3 py-1 border border-gray-300 rounded-md text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
@@ -496,8 +520,8 @@
                                         </svg>
                                         View
                                     </button>
-                                    <button wire:click.prevent="edit({{ $product->id }})" 
-                                            wire:key="edit-btn-{{ $product->id }}"
+                                    <button wire:click.prevent="edit('{{ $productId }}')" 
+                                            wire:key="edit-btn-{{ $productId }}"
                                             wire:loading.attr="disabled"
                                             wire:target="edit"
                                             class="inline-flex items-center px-3 py-1 border border-admin-blue rounded-md text-xs font-medium text-admin-blue bg-white hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
@@ -506,8 +530,8 @@
                                         </svg>
                                         Edit
                                     </button>
-                                    <button wire:click.prevent="delete({{ $product->id }})" 
-                                            wire:key="delete-btn-{{ $product->id }}"
+                                    <button wire:click.prevent="delete('{{ $productId }}')" 
+                                            wire:key="delete-btn-{{ $productId }}"
                                             wire:confirm="Are you sure you want to delete this vehicle?"
                                             wire:loading.attr="disabled"
                                             wire:target="delete"
@@ -562,23 +586,37 @@
                     <div>
                         <div class="space-y-4">
                             <!-- Main Image -->
-                            @if($viewingProduct->main_image)
+                            @php
+                                $mainImageUrl = $viewingProduct->main_image ?? null;
+                            @endphp
+                            @if($mainImageUrl)
                                 <div class="w-full h-80 rounded-lg overflow-hidden bg-gray-100">
-                                    <img src="{{ asset('storage/' . $viewingProduct->main_image) }}" 
+                                    <img src="{{ asset('storage/' . $mainImageUrl) }}" 
                                          alt="{{ $viewingProduct->brand }} {{ $viewingProduct->model }}" 
                                          class="w-full h-full object-cover">
                                 </div>
                             @endif
 
                             <!-- Gallery Images -->
-                            @if($viewingProduct->gallery_images && count($viewingProduct->gallery_images) > 0)
+                            @php
+                                $galleryImages = [];
+                                if ($viewingProduct->gallery_images && is_array($viewingProduct->gallery_images)) {
+                                    $galleryImages = array_slice($viewingProduct->gallery_images, 0, 4);
+                                }
+                            @endphp
+                            @if(count($galleryImages) > 0)
                                 <div class="grid grid-cols-4 gap-2">
-                                    @foreach($viewingProduct->gallery_images as $image)
-                                        <div class="w-full h-20 rounded overflow-hidden bg-gray-100">
-                                            <img src="{{ asset('storage/' . $image) }}" 
-                                                 alt="Gallery image" 
-                                                 class="w-full h-full object-cover">
-                                        </div>
+                                    @foreach($galleryImages as $image)
+                                        @php
+                                            $imageUrl = $image;
+                                        @endphp
+                                        @if($imageUrl)
+                                            <div class="w-full h-20 rounded overflow-hidden bg-gray-100">
+                                                <img src="{{ asset('storage/' . $imageUrl) }}" 
+                                                     alt="Gallery image" 
+                                                     class="w-full h-full object-cover">
+                                            </div>
+                                        @endif
                                     @endforeach
                                 </div>
                             @endif
@@ -591,13 +629,20 @@
                         <div class="bg-gray-50 p-4 rounded-lg">
                             <div class="flex items-center justify-between">
                                 <div>
-                                    <h4 class="text-3xl font-bold text-gray-900">${{ number_format($viewingProduct->price) }}</h4>
+                                    @php
+                                        // Handle price format
+                                        $displayPrice = isset($viewingProduct->price) && is_numeric($viewingProduct->price) ? $viewingProduct->price : 0;
+                                    @endphp
+                                    <h4 class="text-3xl font-bold text-gray-900">${{ number_format($displayPrice, 0) }}</h4>
                                     @if($viewingProduct->mileage)
                                         <p class="text-gray-600">{{ number_format($viewingProduct->mileage) }} km</p>
                                     @endif
                                 </div>
                                 <div class="text-right">
-                                    <x-admin.status-badge :status="$viewingProduct->status" />
+                                    @php
+                                        $status = $viewingProduct->status ?? $viewingProduct->availability_status ?? 'available';
+                                    @endphp
+                                    <x-admin.status-badge :status="$status" />
                                     @if($viewingProduct->feature_vehicle)
                                         <div class="mt-2">
                                             <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
@@ -627,7 +672,17 @@
                                 </div>
                                 <div>
                                     <span class="font-medium text-gray-600">Color:</span>
-                                    <span class="text-gray-900">{{ $viewingProduct->color ?: 'Not specified' }}</span>
+                                    @php
+                                        $color = 'Not specified';
+                                        if (isset($viewingProduct->exterior_color)) {
+                                            $color = is_array($viewingProduct->exterior_color) 
+                                                ? ($viewingProduct->exterior_color['name'] ?? 'Not specified')
+                                                : $viewingProduct->exterior_color;
+                                        } elseif (isset($viewingProduct->color)) {
+                                            $color = $viewingProduct->color;
+                                        }
+                                    @endphp
+                                    <span class="text-gray-900">{{ $color }}</span>
                                 </div>
                                 @if($viewingProduct->body_type)
                                     <div>
@@ -650,7 +705,12 @@
                                 @if($viewingProduct->location)
                                     <div>
                                         <span class="font-medium text-gray-600">Location:</span>
-                                        <span class="text-gray-900">{{ $viewingProduct->location }}</span>
+                                        @php
+                                            $location = is_array($viewingProduct->location) 
+                                                ? ($viewingProduct->location['address'] ?? $viewingProduct->location['city'] ?? 'Not specified')
+                                                : $viewingProduct->location;
+                                        @endphp
+                                        <span class="text-gray-900">{{ $location }}</span>
                                     </div>
                                 @endif
                             </div>
@@ -665,7 +725,12 @@
                                         <div class="flex items-center">
                                             <span class="w-6 text-center mr-2">🔧</span>
                                             <span class="font-medium text-gray-600 mr-2">Engine:</span>
-                                            <span class="text-gray-900">{{ $viewingProduct->engine }}</span>
+                                            @php
+                                                $engine = is_array($viewingProduct->engine) 
+                                                    ? ($viewingProduct->engine['type'] ?? $viewingProduct->engine['description'] ?? 'Engine info available')
+                                                    : $viewingProduct->engine;
+                                            @endphp
+                                            <span class="text-gray-900">{{ $engine }}</span>
                                         </div>
                                     @endif
                                     @if($viewingProduct->fuel_type)
@@ -675,11 +740,11 @@
                                             <span class="text-gray-900">{{ $viewingProduct->fuel_type }}</span>
                                         </div>
                                     @endif
-                                    @if($viewingProduct->gearbox)
+                                    @if($viewingProduct->gearbox || $viewingProduct->transmission)
                                         <div class="flex items-center">
                                             <span class="w-6 text-center mr-2">⚙️</span>
-                                            <span class="font-medium text-gray-600 mr-2">Gearbox:</span>
-                                            <span class="text-gray-900">{{ $viewingProduct->gearbox }}</span>
+                                            <span class="font-medium text-gray-600 mr-2">Transmission:</span>
+                                            <span class="text-gray-900">{{ $viewingProduct->transmission ?? $viewingProduct->gearbox }}</span>
                                         </div>
                                     @endif
                                     @if($viewingProduct->drive)
@@ -705,7 +770,10 @@
                         <div>
                             <h5 class="text-lg font-semibold text-gray-900 mb-3">Publication Settings</h5>
                             <div class="flex space-x-4">
-                                @if($viewingProduct->publish_on_site)
+                                @php
+                                    $isPublished = $viewingProduct->publish_on_site ?? ($viewingProduct->availability_status === 'available');
+                                @endphp
+                                @if($isPublished)
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
                                         ✓ Published on Website
                                     </span>
@@ -714,6 +782,7 @@
                                         Draft (Not Published)
                                     </span>
                                 @endif
+
                             </div>
                         </div>
                     </div>
@@ -721,7 +790,10 @@
 
                 <!-- Action Buttons -->
                 <div class="flex justify-end space-x-3 pt-6 mt-8 border-t border-gray-200">
-                    <button wire:click="edit({{ $viewingProduct->id }})" 
+                    @php
+                        $productId = $viewingProduct->_id ?? $viewingProduct->id;
+                    @endphp
+                    <button wire:click="edit('{{ $productId }}')" 
                             class="px-6 py-2 bg-admin-blue text-white rounded-lg hover:bg-blue-700 transition-colors">
                         Edit Vehicle
                     </button>

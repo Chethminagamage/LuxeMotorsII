@@ -72,7 +72,7 @@ class CustomerManager {
 
     async getAuthToken() {
         try {
-            const response = await axios.post('/api/v1/admin/auth/token');
+            const response = await axios.post('/admin/api-token');
             
             if (response.data.success) {
                 this.apiToken = response.data.token;

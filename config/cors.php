@@ -21,14 +21,14 @@ return [
         'admin/api-token',
     ],
 
-    'allowed_methods' => ['*'],
+    'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 
     /*
     |--------------------------------------------------------------------------
     | Allowed Origins
     |--------------------------------------------------------------------------
     |
-    | Define allowed origins, methods, and headers as shown in lecture
+    | Define allowed origins, methods, and headers for admin API access
     | Keep configurations minimal and secure
     |
     */
@@ -36,6 +36,8 @@ return [
     'allowed_origins' => [
         'http://127.0.0.1:8000',
         'http://localhost:8000',
+        'http://127.0.0.1:8001',
+        'http://localhost:8001',
         'http://127.0.0.1:8003',
         'http://localhost:8003', 
     ],

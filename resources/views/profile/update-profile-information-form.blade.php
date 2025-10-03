@@ -1,95 +1,110 @@
-<x-form-section submit="updateProfileInformation">
-    <x-slot name="title">
-        {{ __('Profile Information') }}
-    </x-slot>
+<div>
+    <h2 class="text-2xl font-bold text-gray-900 mb-2">Profile Information</h2>
+    <p class="text-gray-600 mb-6">Update your account's profile information and email address.</p>
 
-    <x-slot name="description">
-        {{ __('Update your account\'s profile information and email address.') }}
-    </x-slot>
-
-    <x-slot name="form">
-        <!-- Profile Photo -->
+    <form wire:submit="updateProfileInformation" class="space-y-6">
+        {{-- Profile Photo Section --}}
         @if (Laravel\Jetstream\Jetstream::managesProfilePhotos())
-            <div x-data="{photoName: null, photoPreview: null}" class="col-span-6 sm:col-span-4">
-                <!-- Profile Photo File Input -->
+            <div x-data="{photoName: null, photoPreview: null}" class="mb-6">
+                <label class="form-label">Profile Photo</label>
+                
+                {{-- Hidden File Input --}}
                 <input type="file" id="photo" class="hidden"
-                            wire:model.live="photo"
-                            x-ref="photo"
-                            x-on:change="
-                                    photoName = $refs.photo.files[0].name;
-                                    const reader = new FileReader();
-                                    reader.onload = (e) => {
-                                        photoPreview = e.target.result;
-                                    };
-                                    reader.readAsDataURL($refs.photo.files[0]);
-                            " />
+                        wire:model.live="photo"
+                        x-ref="photo"
+                        x-on:change="
+                                photoName = $refs.photo.files[0].name;
+                                const reader = new FileReader();
+                                reader.onload = (e) => {
+                                    photoPreview = e.target.result;
+                                };
+                                reader.readAsDataURL($refs.photo.files[0]);
+                        " />
 
-                <x-label for="photo" value="{{ __('Photo') }}" />
-
-                <!-- Current Profile Photo -->
-                <div class="mt-2" x-show="! photoPreview">
-                    <img src="{{ $this->user->profile_photo_url }}" alt="{{ $this->user->name }}" class="rounded-full size-20 object-cover">
+                <div class="flex items-center space-x-6">
+                    {{-- Current/Preview Photo --}}
+                    <div class="flex-shrink-0">
+                        <div x-show="! photoPreview">
+                            <img src="{{ $this->user->profile_photo_url }}" alt="{{ $this->user->name }}" 
+                                 class="w-20 h-20 rounded-full object-cover border-4 border-gray-200">
+                        </div>
+                        <div x-show="photoPreview" style="display: none;">
+                            <div class="w-20 h-20 rounded-full bg-cover bg-no-repeat bg-center border-4 border-gray-200"
+                                 x-bind:style="'background-image: url(\'' + photoPreview + '\');'">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {{-- Photo Actions --}}
+                    <div class="space-x-3">
+                        <button type="button" class="btn-secondary" x-on:click.prevent="$refs.photo.click()">
+                            Select New Photo
+                        </button>
+                        @if ($this->user->profile_photo_path)
+                            <button type="button" class="btn-secondary" wire:click="deleteProfilePhoto">
+                                Remove Photo
+                            </button>
+                        @endif
+                    </div>
                 </div>
-
-                <!-- New Profile Photo Preview -->
-                <div class="mt-2" x-show="photoPreview" style="display: none;">
-                    <span class="block rounded-full size-20 bg-cover bg-no-repeat bg-center"
-                          x-bind:style="'background-image: url(\'' + photoPreview + '\');'">
-                    </span>
-                </div>
-
-                <x-secondary-button class="mt-2 me-2" type="button" x-on:click.prevent="$refs.photo.click()">
-                    {{ __('Select A New Photo') }}
-                </x-secondary-button>
-
-                @if ($this->user->profile_photo_path)
-                    <x-secondary-button type="button" class="mt-2" wire:click="deleteProfilePhoto">
-                        {{ __('Remove Photo') }}
-                    </x-secondary-button>
-                @endif
-
-                <x-input-error for="photo" class="mt-2" />
+                
+                @error('photo')
+                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                @enderror
             </div>
         @endif
 
-        <!-- Name -->
-        <div class="col-span-6 sm:col-span-4">
-            <x-label for="name" value="{{ __('Name') }}" />
-            <x-input id="name" type="text" class="mt-1 block w-full" wire:model="state.name" required autocomplete="name" />
-            <x-input-error for="name" class="mt-2" />
+        {{-- Name Field --}}
+        <div class="mb-6">
+            <label for="name" class="form-label">Full Name</label>
+            <input id="name" type="text" class="form-input" wire:model="state.name" required autocomplete="name" />
+            @error('name')
+                <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+            @enderror
         </div>
 
-        <!-- Email -->
-        <div class="col-span-6 sm:col-span-4">
-            <x-label for="email" value="{{ __('Email') }}" />
-            <x-input id="email" type="email" class="mt-1 block w-full" wire:model="state.email" required autocomplete="username" />
-            <x-input-error for="email" class="mt-2" />
+        {{-- Email Field --}}
+        <div class="mb-6">
+            <label for="email" class="form-label">Email Address</label>
+            <input id="email" type="email" class="form-input" wire:model="state.email" required autocomplete="username" />
+            @error('email')
+                <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+            @enderror
 
             @if (Laravel\Fortify\Features::enabled(Laravel\Fortify\Features::emailVerification()) && ! $this->user->hasVerifiedEmail())
-                <p class="text-sm mt-2">
-                    {{ __('Your email address is unverified.') }}
-
-                    <button type="button" class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" wire:click.prevent="sendEmailVerification">
-                        {{ __('Click here to re-send the verification email.') }}
-                    </button>
-                </p>
-
-                @if ($this->verificationLinkSent)
-                    <p class="mt-2 font-medium text-sm text-green-600">
-                        {{ __('A new verification link has been sent to your email address.') }}
+                <div class="mt-3 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <p class="text-sm text-yellow-800">
+                        Your email address is unverified.
+                        <button type="button" 
+                                class="underline text-sm text-yellow-700 hover:text-yellow-900 ml-1" 
+                                wire:click.prevent="sendEmailVerification">
+                            Click here to re-send the verification email.
+                        </button>
                     </p>
-                @endif
+
+                    @if ($this->verificationLinkSent)
+                        <p class="mt-2 text-sm text-green-600 font-medium">
+                            A new verification link has been sent to your email address.
+                        </p>
+                    @endif
+                </div>
             @endif
         </div>
-    </x-slot>
 
-    <x-slot name="actions">
-        <x-action-message class="me-3" on="saved">
-            {{ __('Saved.') }}
-        </x-action-message>
-
-        <x-button wire:loading.attr="disabled" wire:target="photo">
-            {{ __('Save') }}
-        </x-button>
-    </x-slot>
-</x-form-section>
+        {{-- Form Actions --}}
+        <div class="flex items-center justify-between pt-6 border-t border-gray-200">
+            <div class="flex items-center">
+                @if (session('status'))
+                    <p class="text-sm text-green-600 font-medium">
+                        Profile updated successfully!
+                    </p>
+                @endif
+            </div>
+            
+            <button type="submit" class="btn-primary" wire:loading.attr="disabled" wire:target="photo">
+                <span wire:loading.remove wire:target="updateProfileInformation">Save Changes</span>
+                <span wire:loading wire:target="updateProfileInformation">Saving...</span>
+            </button>
+        </div>
+    </form>
+</div>

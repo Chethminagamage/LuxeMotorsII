@@ -154,4 +154,106 @@ class WishlistController extends Controller
             'message' => 'Item moved to cart successfully'
         ]);
     }
+
+    /**
+     * Display the wishlist page.
+     */
+    public function index()
+    {
+        return view('wishlist.index');
+    }
+
+    /**
+     * Remove an item from the wishlist (web version).
+     */
+    public function removeItemWeb(WishlistItem $item)
+    {
+        try {
+            $item->delete();
+            
+            // Check if request expects JSON (AJAX request)
+            if (request()->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Item removed from wishlist'
+                ]);
+            }
+            
+            return redirect()->route('wishlist.index')->with('success', 'Item removed from wishlist');
+        } catch (\Exception $e) {
+            if (request()->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error removing item from wishlist'
+                ], 500);
+            }
+            
+            return redirect()->route('wishlist.index')->with('error', 'Error removing item from wishlist');
+        }
+    }
+
+    /**
+     * Move item to cart (web version).
+     */
+    public function moveToCartWeb(WishlistItem $item)
+    {
+        try {
+            $user = auth('customer')->user();
+            
+            // Get customer record for user
+            $customer = \App\Models\Customer::where('user_id', $user->id)->first();
+            if (!$customer) {
+                if (request()->expectsJson()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Customer profile not found'
+                    ], 404);
+                }
+                return redirect()->route('wishlist.index')->with('error', 'Customer profile not found');
+            }
+            
+            // Get or create cart for customer
+            $cart = \App\Models\Cart::firstOrCreate(['customer_id' => $customer->id]);
+            
+            // Check if item already exists in cart
+            $existingCartItem = \App\Models\CartItem::where('cart_id', $cart->id)
+                ->where('product_id', $item->product_id)
+                ->first();
+                
+            if ($existingCartItem) {
+                // Update quantity if item already exists in cart
+                $existingCartItem->increment('quantity');
+            } else {
+                // Create new cart item
+                \App\Models\CartItem::create([
+                    'cart_id' => $cart->id,
+                    'product_id' => $item->product_id,
+                    'quantity' => 1,
+                    'price' => 0 // Price will be fetched from MongoDB when needed
+                ]);
+            }
+            
+            // Remove from wishlist
+            $item->delete();
+            
+            // Check if request expects JSON (AJAX request)
+            if (request()->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Item moved to cart successfully'
+                ]);
+            }
+            
+            return redirect()->route('cart.index')->with('success', 'Item moved to cart successfully');
+        } catch (\Exception $e) {
+            if (request()->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Error moving item to cart'
+                ], 500);
+            }
+            
+            return redirect()->route('wishlist.index')->with('error', 'Error moving item to cart');
+        }
+    }
 }

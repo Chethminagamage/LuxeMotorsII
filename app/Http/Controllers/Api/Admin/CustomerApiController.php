@@ -64,8 +64,6 @@ class CustomerApiController extends Controller
                     'id' => $customer->id,
                     'name' => $customer->name,
                     'email' => $customer->email,
-                    'phone' => 'N/A', // Field not available in database
-                    'address' => 'No address provided', // Field not available in database
                     'status' => $customer->email_verified_at ? 'Active' : 'Pending',
                     'joined_date' => $customer->created_at->format('Y-m-d'),
                     'last_updated' => $customer->updated_at->diffForHumans(),
@@ -109,14 +107,13 @@ class CustomerApiController extends Controller
             $validator = Validator::make($request->all(), [
                 'name' => 'required|string|min:2|max:255',
                 'email' => 'required|email|unique:users,email|max:255',
-                'password' => 'required|string|min:8|confirmed',
+                'password' => 'required|string|min:6',
             ], [
                 'name.required' => 'Customer name is required',
                 'email.required' => 'Email address is required',
                 'email.unique' => 'Email address is already taken',
                 'password.required' => 'Password is required',
-                'password.min' => 'Password must be at least 8 characters',
-                'password.confirmed' => 'Password confirmation does not match',
+                'password.min' => 'Password must be at least 6 characters',
             ]);
 
             if ($validator->fails()) {
@@ -182,7 +179,7 @@ class CustomerApiController extends Controller
         try {
             $customer = User::where('id', $id)
                 ->where(function ($q) {
-                    $q->whereNull('user_type')->orWhere('user_type', '!=', 'admin');
+                    $q->where('user_type', 'customer')->orWhereNull('user_type');
                 })
                 ->select(['id', 'name', 'email', 'created_at', 'updated_at', 'email_verified_at'])
                 ->first();
@@ -210,8 +207,6 @@ class CustomerApiController extends Controller
                     'id' => $customer->id,
                     'name' => $customer->name,
                     'email' => $customer->email,
-                    'phone' => 'N/A', // Field not available in database
-                    'address' => 'No address provided', // Field not available in database
                     'status' => $customer->email_verified_at ? 'Active' : 'Pending',
                     'joined_date' => $customer->created_at->format('Y-m-d H:i:s'),
                     'last_updated' => $customer->updated_at->format('Y-m-d H:i:s'),
@@ -242,7 +237,7 @@ class CustomerApiController extends Controller
         try {
             $customer = User::where('id', $id)
                 ->where(function ($q) {
-                    $q->whereNull('user_type')->orWhere('user_type', '!=', 'admin');
+                    $q->where('user_type', 'customer')->orWhereNull('user_type');
                 })
                 ->first();
 
@@ -257,13 +252,12 @@ class CustomerApiController extends Controller
             $validator = Validator::make($request->all(), [
                 'name' => 'required|string|min:2|max:255',
                 'email' => 'required|email|unique:users,email,' . $id . '|max:255',
-                'password' => 'nullable|string|min:8|confirmed',
+                'password' => 'nullable|string|min:6',
             ], [
                 'name.required' => 'Customer name is required',
                 'email.required' => 'Email address is required',
                 'email.unique' => 'Email address is already taken',
-                'password.min' => 'Password must be at least 8 characters',
-                'password.confirmed' => 'Password confirmation does not match',
+                'password.min' => 'Password must be at least 6 characters',
             ]);
 
             if ($validator->fails()) {

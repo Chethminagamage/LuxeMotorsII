@@ -53,8 +53,7 @@ class CustomerController extends Controller
      */
     public function show($id): JsonResponse
     {
-        $customer = \App\Models\Customer::findOrFail($id);
-        return $this->customerApiController->show($customer);
+        return $this->customerApiController->show($id);
     }
 
     /**
@@ -62,8 +61,7 @@ class CustomerController extends Controller
      */
     public function update(Request $request, $id): JsonResponse
     {
-        $customer = \App\Models\Customer::findOrFail($id);
-        return $this->customerApiController->update($request, $customer);
+        return $this->customerApiController->update($request, $id);
     }
 
     /**
@@ -71,7 +69,6 @@ class CustomerController extends Controller
      */
     public function destroy($id): JsonResponse
     {
-        $customer = \App\Models\Customer::findOrFail($id);
-        return $this->customerApiController->destroy($customer);
+        return $this->customerApiController->destroy($id);
     }
 }

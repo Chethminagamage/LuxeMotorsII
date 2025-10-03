@@ -1,44 +1,42 @@
-<div class="min-h-screen bg-gray-100 py-6">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <!-- Header -->
-        <div class="bg-white shadow rounded-lg mb-6">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex items-center justify-between">
-                    <h1 class="text-2xl font-semibold text-gray-900">Admin Settings</h1>
-                    <a href="{{ route('admin.dashboard') }}" class="text-gray-600 hover:text-gray-900">
-                        ← Back to Dashboard
-                    </a>
-                </div>
-            </div>
-        </div>
+<div class="space-y-6">
 
         <!-- Flash Messages -->
         @if (session()->has('profile_message'))
-            <div class="bg-green-50 border border-green-200 rounded-md p-4 mb-6">
-                <div class="text-green-800">{{ session('profile_message') }}</div>
+            <div class="bg-green-50 border border-green-200 rounded-lg p-4 card-shadow">
+                <div class="flex items-center text-green-800">
+                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                    </svg>
+                    {{ session('profile_message') }}
+                </div>
             </div>
         @endif
 
         @if (session()->has('password_message'))
-            <div class="bg-green-50 border border-green-200 rounded-md p-4 mb-6">
-                <div class="text-green-800">{{ session('password_message') }}</div>
+            <div class="bg-green-50 border border-green-200 rounded-lg p-4 card-shadow">
+                <div class="flex items-center text-green-800">
+                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                    </svg>
+                    {{ session('password_message') }}
+                </div>
             </div>
         @endif
 
-        <div class="bg-white shadow rounded-lg overflow-hidden">
+        <div class="bg-white shadow-lg rounded-lg overflow-hidden card-shadow">
             <!-- Tab Navigation -->
             <div class="border-b border-gray-200">
                 <nav class="-mb-px flex">
                     <button wire:click="setActiveTab('profile')" 
-                            class="w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm {{ $activeTab === 'profile' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                            class="w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm transition-colors {{ $activeTab === 'profile' ? 'border-admin-blue text-admin-blue' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                         Profile Information
                     </button>
                     <button wire:click="setActiveTab('password')" 
-                            class="w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm {{ $activeTab === 'password' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                            class="w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm transition-colors {{ $activeTab === 'password' ? 'border-admin-blue text-admin-blue' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                         Change Password
                     </button>
                     <button wire:click="setActiveTab('system')" 
-                            class="w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm {{ $activeTab === 'system' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                            class="w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm transition-colors {{ $activeTab === 'system' ? 'border-admin-blue text-admin-blue' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                         System Info
                     </button>
                 </nav>
@@ -59,21 +57,21 @@
                             <div>
                                 <label for="name" class="block text-sm font-medium text-gray-700">Name</label>
                                 <input wire:model="name" type="text" id="name" 
-                                       class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                       class="mt-1 block w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-admin-blue focus:border-transparent transition-colors">
                                 @error('name') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                             </div>
 
                             <div>
                                 <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
                                 <input wire:model="email" type="email" id="email" 
-                                       class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                       class="mt-1 block w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-admin-blue focus:border-transparent transition-colors">
                                 @error('email') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                             </div>
                         </div>
 
                         <div class="flex justify-end">
                             <button type="submit" 
-                                    class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    class="bg-admin-blue text-white px-6 py-2 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-admin-blue transition-colors">
                                 Update Profile
                             </button>
                         </div>
@@ -94,7 +92,7 @@
                             <div>
                                 <label for="current_password" class="block text-sm font-medium text-gray-700">Current Password</label>
                                 <input wire:model="current_password" type="password" id="current_password" autocomplete="current-password"
-                                       class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                       class="mt-1 block w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-admin-blue focus:border-transparent transition-colors">
                                 @error('current_password') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                             </div>
 
@@ -102,14 +100,14 @@
                                 <div>
                                     <label for="new_password" class="block text-sm font-medium text-gray-700">New Password</label>
                                     <input wire:model="new_password" type="password" id="new_password" autocomplete="new-password"
-                                           class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                           class="mt-1 block w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-admin-blue focus:border-transparent transition-colors">
                                     @error('new_password') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                                 </div>
 
                                 <div>
                                     <label for="new_password_confirmation" class="block text-sm font-medium text-gray-700">Confirm New Password</label>
                                     <input wire:model="new_password_confirmation" type="password" id="new_password_confirmation" autocomplete="new-password"
-                                           class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                           class="mt-1 block w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-admin-blue focus:border-transparent transition-colors">
                                     @error('new_password_confirmation') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                                 </div>
                             </div>
@@ -117,7 +115,7 @@
 
                         <div class="flex justify-end">
                             <button type="submit" 
-                                    class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    class="bg-admin-blue text-white px-6 py-2 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-admin-blue transition-colors">
                                 Update Password
                             </button>
                         </div>
@@ -187,8 +185,8 @@
                             <h4 class="text-md font-medium text-gray-900 mb-3">Database Statistics</h4>
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div class="text-center">
-                                    <div class="text-2xl font-bold text-blue-600">{{ \App\Models\Product::count() }}</div>
-                                    <div class="text-sm text-gray-600">Products</div>
+                                    <div class="text-2xl font-bold text-blue-600">{{ \App\Models\MongoDB\Product::count() }}</div>
+                                    <div class="text-sm text-gray-600">Products (MongoDB)</div>
                                 </div>
                                 <div class="text-center">
                                     <div class="text-2xl font-bold text-green-600">{{ \App\Models\Customer::count() }}</div>
@@ -206,11 +204,11 @@
                             <h4 class="text-md font-medium text-gray-900 mb-3">Quick Actions</h4>
                             <div class="flex flex-wrap gap-3">
                                 <a href="{{ route('admin.product-management') }}" 
-                                   class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                                   class="inline-flex items-center px-4 py-2 border border-admin-blue rounded-lg text-sm font-medium text-admin-blue bg-white hover:bg-admin-blue hover:text-white transition-colors">
                                     Manage Products
                                 </a>
                                 <a href="{{ route('admin.order-management') }}" 
-                                   class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                                   class="inline-flex items-center px-4 py-2 border border-admin-blue rounded-lg text-sm font-medium text-admin-blue bg-white hover:bg-admin-blue hover:text-white transition-colors">
                                     Manage Orders
                                 </a>
                                 {{-- Customer management coming soon
@@ -220,7 +218,7 @@
                                 </a>
                                 --}}
                                 <a href="{{ route('admin.analytics') }}" 
-                                   class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                                   class="inline-flex items-center px-4 py-2 border border-admin-blue rounded-lg text-sm font-medium text-admin-blue bg-white hover:bg-admin-blue hover:text-white transition-colors">
                                     View Analytics
                                 </a>
                             </div>
