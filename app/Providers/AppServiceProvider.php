@@ -21,5 +21,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Use custom PersonalAccessToken model with Sanctum
         \Laravel\Sanctum\Sanctum::usePersonalAccessTokenModel(\App\Models\PersonalAccessToken::class);
+        
+        // Force HTTPS in production
+        if (config('app.env') === 'production') {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
     }
 }
