@@ -27,8 +27,8 @@ COPY . .
 # Install PHP dependencies (artisan is now available)
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-# Install Node dependencies and build
-RUN npm install && npm run build
+# Install Node dependencies and build assets
+RUN npm install && npm run build && ls -la public/build/
 
 # Set permissions
 RUN chmod -R 777 storage bootstrap/cache
