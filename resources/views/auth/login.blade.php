@@ -56,9 +56,7 @@
                 <div class="mb-6 bg-red-500/20 border border-red-500/50 rounded-lg p-4">
                     <ul class="text-red-200 text-sm space-y-1">
                         @foreach($errors->all() as $error)
-                            @unless(str_contains($error, 'reCAPTCHA') || str_contains($error, 'recaptcha') || str_contains($error, 'complete'))
-                                <li>{{ $error }}</li>
-                            @endunless
+                            <li>{{ $error }}</li>
                         @endforeach
                     </ul>
                 </div>
@@ -123,25 +121,10 @@
                     @endif
                 </div>
 
-                <!-- reCAPTCHA -->
-                @php
-                    $recaptchaService = new \App\Services\RecaptchaService();
-                @endphp
-                @if($recaptchaService->isEnabled())
-                    <div class="space-y-2">
-                        <label class="block text-sm font-medium text-gray-200">Security Verification</label>
-                        <div class="flex justify-center">
-                            <div class="g-recaptcha"></div>
-                        </div>
-                    </div>
-                @endif
-
                 <!-- Login Button -->
                 <button 
                     type="submit" 
-                    id="submit-button"
-                    @if($recaptchaService->isEnabled()) disabled @endif
-                    class="w-full bg-gradient-to-r from-luxury-gold to-yellow-500 text-luxury-dark font-semibold py-3 px-4 rounded-lg hover:from-yellow-500 hover:to-luxury-gold transition-all duration-300 transform hover:scale-105 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                    class="w-full bg-gradient-to-r from-luxury-gold to-yellow-500 text-luxury-dark font-semibold py-3 px-4 rounded-lg hover:from-yellow-500 hover:to-luxury-gold transition-all duration-300 transform hover:scale-105 shadow-lg"
                 >
                     Sign In
                 </button>
@@ -234,70 +217,5 @@
         </div>
     </div>
 
-    @if($recaptchaService->isEnabled())
-        <!-- reCAPTCHA Scripts -->
-        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
-        <script>
-            let recaptchaWidgetId = null;
-            
-            function enableSubmitButton() {
-                document.getElementById('submit-button').disabled = false;
-            }
-
-            function disableSubmitButton() {
-                document.getElementById('submit-button').disabled = true;
-                // Reset reCAPTCHA on expiration
-                if (typeof grecaptcha !== 'undefined' && recaptchaWidgetId !== null) {
-                    grecaptcha.reset(recaptchaWidgetId);
-                }
-            }
-
-            // Initialize reCAPTCHA when ready
-            window.addEventListener('load', function() {
-                if (typeof grecaptcha !== 'undefined') {
-                    // Get reCAPTCHA container
-                    const container = document.querySelector('.g-recaptcha');
-                    if (container) {
-                        // Render reCAPTCHA programmatically for better control
-                        recaptchaWidgetId = grecaptcha.render(container, {
-                            'sitekey': '{{ $recaptchaService->getSiteKey() }}',
-                            'theme': 'dark',
-                            'callback': enableSubmitButton,
-                            'expired-callback': disableSubmitButton
-                        });
-                    }
-                } else {
-                    console.warn('reCAPTCHA failed to load');
-                    // Enable form submission if reCAPTCHA fails to load
-                    setTimeout(function() {
-                        if (document.getElementById('submit-button').disabled) {
-                            document.getElementById('submit-button').disabled = false;
-                            const recaptchaContainer = document.querySelector('.g-recaptcha');
-                            if (recaptchaContainer) {
-                                recaptchaContainer.innerHTML = '<p class="text-yellow-400 text-sm">reCAPTCHA could not be loaded. Proceeding with reduced security.</p>';
-                            }
-                        }
-                    }, 5000);
-                }
-            });
-
-            // Handle form submission errors (reset reCAPTCHA)
-            document.addEventListener('DOMContentLoaded', function() {
-                const form = document.querySelector('form');
-                if (form) {
-                    form.addEventListener('submit', function(e) {
-                        // Small delay to allow form validation
-                        setTimeout(function() {
-                            // If we're still on the same page after submission, it means there was an error
-                            if (typeof grecaptcha !== 'undefined' && recaptchaWidgetId !== null) {
-                                grecaptcha.reset(recaptchaWidgetId);
-                                disableSubmitButton();
-                            }
-                        }, 100);
-                    });
-                }
-            });
-        </script>
-    @endif
 </body>
 </html>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\MongoDB\Product as MongoProduct;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -56,8 +57,8 @@ class DashboardController extends Controller
         // Total customers (using Customer model)
         $totalCustomers = Customer::count();
         
-        // Products available (assuming active products)
-        $productsAvailable = Product::count();
+        // Products available (use MongoDB products as main source)
+        $productsAvailable = MongoProduct::count();
         
         // Revenue this month (using 'total' column)
         $revenueThisMonth = Order::where('created_at', '>=', $thisMonth)
@@ -128,14 +129,14 @@ class DashboardController extends Controller
                 ];
             });
 
-        // Recent product updates (if you have updated_at tracking)
-        $recentProducts = Product::latest('updated_at')
+        // Recent product updates (MongoDB products)
+        $recentProducts = MongoProduct::latest('updated_at')
             ->take(2)
             ->get()
             ->map(function ($product) {
                 return [
                     'type' => 'product_updated',
-                    'title' => "Product '{$product->name}' was updated",
+                    'title' => "Product '{$product->brand} {$product->model}' was updated",
                     'time' => $product->updated_at->diffForHumans(),
                     'icon' => 'cube',
                     'color' => 'yellow'
@@ -193,23 +194,48 @@ class DashboardController extends Controller
      */
     private function getTopProducts(): array
     {
-        // Check if order_items table exists, if not return sample data
         try {
-            return DB::table('order_items')
-                ->join('products', 'order_items.product_id', '=', 'products.id')
-                ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            // Get top products based on order items with product snapshots
+            $topProducts = DB::table('order_items')
                 ->select(
-                    'products.id',
-                    'products.name',
-                    'products.price',
-                    DB::raw('SUM(order_items.quantity) as total_sold'),
-                    DB::raw('SUM(order_items.quantity * order_items.price) as total_revenue')
+                    'product_id',
+                    'product_snapshot',
+                    DB::raw('SUM(qty) as total_sold'),
+                    DB::raw('SUM(subtotal) as total_revenue'),
+                    DB::raw('AVG(unit_price) as avg_price')
                 )
-                ->groupBy('products.id', 'products.name', 'products.price')
+                ->whereNotNull('product_snapshot')
+                ->groupBy('product_id', 'product_snapshot')
                 ->orderBy('total_sold', 'desc')
                 ->take(5)
                 ->get()
+                ->map(function ($item) {
+                    // Handle double-encoded JSON
+                    $snapshot = json_decode($item->product_snapshot, true);
+                    if (is_string($snapshot)) {
+                        $snapshot = json_decode($snapshot, true);
+                    }
+                    
+                    // Get brand and model
+                    $brand = $snapshot['brand'] ?? 'Unknown';
+                    $model = $snapshot['model'] ?? 'Model';
+                    
+                    // Create product name
+                    $name = !empty($brand) && !empty($model) && $brand !== 'Unknown' 
+                        ? $brand . ' ' . $model
+                        : 'Product #' . substr($item->product_id, -6);
+                    
+                    return [
+                        'id' => $item->product_id,
+                        'name' => $name,
+                        'price' => $snapshot['price'] ?? $item->avg_price,
+                        'total_sold' => $item->total_sold,
+                        'total_revenue' => $item->total_revenue
+                    ];
+                })
                 ->toArray();
+
+            return $topProducts;
         } catch (\Exception $e) {
             // Return empty array if tables don't exist or have no data
             return [];
@@ -222,18 +248,19 @@ class DashboardController extends Controller
     private function getRecentOrders(): array
     {
         try {
-            return Order::with(['customer.user', 'items'])
+            return Order::with(['customer.user'])
+                ->withCount('items')
                 ->latest()
                 ->take(5)
                 ->get()
                 ->map(function ($order) {
                     return [
                         'id' => $order->id,
-                        'customer_name' => $order->customer->user->name,
+                        'customer_name' => $order->customer->user->name ?? 'Unknown Customer',
                         'total_amount' => $order->total,
-                        'status' => 'pending', // Default status since we don't have status field yet
+                        'status' => $order->status ?? 'pending',
                         'created_at' => $order->created_at,
-                        'items_count' => $order->items->count(),
+                        'items_count' => $order->items_count,
                     ];
                 })
                 ->toArray();

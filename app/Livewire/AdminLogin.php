@@ -7,34 +7,20 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use App\Services\RecaptchaService;
 
 class AdminLogin extends Component
 {
     public $email;
     public $password;
-    public $recaptchaResponse;
 
     protected $rules = [
         'email' => 'required|email',
         'password' => 'required',
-        'recaptchaResponse' => 'required',
     ];
 
     public function login()
     {
         $this->validate();
-
-        // Verify reCAPTCHA
-        $recaptchaService = new RecaptchaService();
-        if ($recaptchaService->isEnabled()) {
-            $recaptchaResult = $recaptchaService->verify($this->recaptchaResponse, request()->ip());
-            
-            if (!$recaptchaResult['success']) {
-                session()->flash('error', $recaptchaResult['message']);
-                return;
-            }
-        }
 
         // Check rate limiting for admin login attempts
         $throttleKey = Str::transliterate(Str::lower($this->email).'|'.request()->ip());

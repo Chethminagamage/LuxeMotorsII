@@ -57,21 +57,7 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
-    /**
-     * Order belongs to current status
-     */
-    public function status(): BelongsTo
-    {
-        return $this->belongsTo(OrderStatus::class, 'status_id');
-    }
 
-    /**
-     * Order has many status history
-     */
-    public function statusHistory(): HasMany
-    {
-        return $this->hasMany(OrderStatus::class);
-    }
 
     /**
      * Order has one Payment

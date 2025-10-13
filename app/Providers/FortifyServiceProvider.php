@@ -16,7 +16,6 @@ use Laravel\Fortify\Fortify;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
-use App\Services\RecaptchaService;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -92,26 +91,6 @@ class FortifyServiceProvider extends ServiceProvider
 
         // Custom authentication to ensure only customers can login through customer system
         Fortify::authenticateUsing(function (Request $request) {
-            // Validate reCAPTCHA for customer login
-            $recaptchaService = new RecaptchaService();
-            if ($recaptchaService->isEnabled()) {
-                $recaptchaResponse = $request->input('g-recaptcha-response');
-                
-                if (empty($recaptchaResponse)) {
-                    throw ValidationException::withMessages([
-                        'email' => ['Please complete the reCAPTCHA verification.'],
-                    ]);
-                }
-                
-                $result = $recaptchaService->verify($recaptchaResponse, $request->ip());
-                
-                if (!$result['success']) {
-                    throw ValidationException::withMessages([
-                        'email' => [$result['message']],
-                    ]);
-                }
-            }
-
             $user = Auth::guard('customer')->getProvider()->retrieveByCredentials($request->only('email', 'password'));
             
             if ($user && Hash::check($request->password, $user->password)) {

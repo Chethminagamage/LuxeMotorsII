@@ -102,18 +102,16 @@
             <div class="hidden md:flex items-center space-x-8">
                 <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'text-yellow-600' : 'text-gray-700 hover:text-yellow-600' }} font-medium transition-colors">Home</a>
                 <a href="{{ route('brands.index') }}" class="{{ request()->routeIs('brands.*') ? 'text-yellow-600' : 'text-gray-700 hover:text-yellow-600' }} font-medium transition-colors">Brands</a>
-                <a href="#" class="text-gray-700 hover:text-yellow-600 font-medium transition-colors">Inventory</a>
                 <a href="#" class="text-gray-700 hover:text-yellow-600 font-medium transition-colors">Services</a>
-                <a href="#" class="text-gray-700 hover:text-yellow-600 font-medium transition-colors">About</a>
-                <a href="#" class="text-gray-700 hover:text-yellow-600 font-medium transition-colors">Contact</a>
+                <a href="{{ route('about') }}" class="{{ request()->routeIs('about') ? 'text-yellow-600' : 'text-gray-700 hover:text-yellow-600' }} font-medium transition-colors">About</a>
+                <a href="{{ route('contact') }}" class="{{ request()->routeIs('contact') ? 'text-yellow-600' : 'text-gray-700 hover:text-yellow-600' }} font-medium transition-colors">Contact</a>
             </div>
             
             {{-- Right Side Elements --}}
             <div class="flex items-center space-x-4">
                 {{-- Search Bar - Desktop Only --}}
-                <div class="hidden md:block">
-                    <input type="text" placeholder="Search vehicles..." 
-                           class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500 w-64">
+                <div class="hidden md:block w-80">
+                    <livewire:vehicle-search />
                 </div>
                 
                 {{-- Cart & Wishlist Counts --}}
@@ -202,14 +200,15 @@
         <div class="flex flex-col items-center space-y-6">
             <a href="{{ route('home') }}" onclick="toggleMobileMenu()">Home</a>
             <a href="{{ route('brands.index') }}" onclick="toggleMobileMenu()">Brands</a>
-            <a href="#" onclick="toggleMobileMenu()">Inventory</a>
             <a href="#" onclick="toggleMobileMenu()">Services</a>
-            <a href="#" onclick="toggleMobileMenu()">About</a>
-            <a href="#" onclick="toggleMobileMenu()">Contact</a>
+            <a href="{{ route('about') }}" onclick="toggleMobileMenu()">About</a>
+            <a href="{{ route('contact') }}" onclick="toggleMobileMenu()">Contact</a>
             
             @auth('customer')
                 <div class="flex flex-col items-center space-y-4 pt-4 border-t">
                     <span class="text-gray-700">Welcome, {{ Auth::guard('customer')->user()->name }}</span>
+                    <a href="{{ route('dashboard') }}" onclick="toggleMobileMenu()" class="text-gray-700 hover:text-yellow-600 text-lg">Dashboard</a>
+                    <a href="{{ route('profile.show') }}" onclick="toggleMobileMenu()" class="text-gray-700 hover:text-yellow-600 text-lg">Profile</a>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="text-red-600 hover:text-red-700">Logout</button>

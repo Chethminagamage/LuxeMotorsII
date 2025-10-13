@@ -54,10 +54,5 @@ class TestCustomerLogin extends Command
         // Show customer count
         $customerCount = User::where('user_type', 'customer')->count();
         $this->info("Total customers: {$customerCount}");
-        
-        // Test reCAPTCHA service
-        $recaptchaService = new \App\Services\RecaptchaService();
-        $this->info('reCAPTCHA enabled: ' . ($recaptchaService->isEnabled() ? 'Yes' : 'No'));
-        $this->info('Site key: ' . $recaptchaService->getSiteKey());
     }
 }

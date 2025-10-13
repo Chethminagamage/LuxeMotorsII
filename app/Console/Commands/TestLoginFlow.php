@@ -10,7 +10,7 @@ use App\Models\User;
 class TestLoginFlow extends Command
 {
     protected $signature = 'test:login-flow';
-    protected $description = 'Test customer login flow without reCAPTCHA';
+    protected $description = 'Test customer login flow';
 
     public function handle()
     {
@@ -38,12 +38,8 @@ class TestLoginFlow extends Command
         
         $this->info("CSRF token extracted: " . substr($csrfToken, 0, 10) . "...");
         
-        // Step 2: Test reCAPTCHA service status
-        $recaptchaService = new \App\Services\RecaptchaService();
-        $this->info('2. reCAPTCHA status: ' . ($recaptchaService->isEnabled() ? 'Enabled' : 'Disabled'));
-        
-        // Step 3: Attempt login
-        $this->info('3. Attempting login...');
+        // Step 2: Attempt login
+        $this->info('2. Attempting login...');
         $loginData = [
             '_token' => $csrfToken,
             'email' => 'customer@test.com',

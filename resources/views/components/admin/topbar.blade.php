@@ -40,60 +40,7 @@
             </svg>
         </div>
 
-        <!-- Notifications -->
-        <div class="relative" x-data="{ open: false }">
-            <button 
-                @click="open = !open"
-                class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-5-5 5-5M4 19l5-5-5-5"/>
-                </svg>
-                <!-- Notification Badge -->
-                <span class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
-                    {{ $notificationCount ?? 3 }}
-                </span>
-            </button>
-
-            <!-- Notifications Dropdown -->
-            <div 
-                x-show="open" 
-                @click.away="open = false"
-                x-transition:enter="transition ease-out duration-100"
-                x-transition:enter-start="transform opacity-0 scale-95"
-                x-transition:enter-end="transform opacity-100 scale-100"
-                x-transition:leave="transition ease-in duration-75"
-                x-transition:leave-start="transform opacity-100 scale-100"
-                x-transition:leave-end="transform opacity-0 scale-95"
-                class="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 z-50"
-                style="display: none;"
-            >
-                <div class="p-4 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">Notifications</h3>
-                </div>
-                <div class="max-h-64 overflow-y-auto">
-                    <!-- Sample Notifications -->
-                    <div class="p-4 border-b border-gray-100 hover:bg-gray-50">
-                        <p class="text-sm font-medium text-gray-900">New order received</p>
-                        <p class="text-xs text-gray-600">BMW M5 CS 2022 - Order #12345</p>
-                        <p class="text-xs text-gray-400 mt-1">2 minutes ago</p>
-                    </div>
-                    <div class="p-4 border-b border-gray-100 hover:bg-gray-50">
-                        <p class="text-sm font-medium text-gray-900">Customer registered</p>
-                        <p class="text-xs text-gray-600">Chethmina Gamage joined the platform</p>
-                        <p class="text-xs text-gray-400 mt-1">1 hour ago</p>
-                    </div>
-                    <div class="p-4 border-b border-gray-100 hover:bg-gray-50">
-                        <p class="text-sm font-medium text-gray-900">Low stock alert</p>
-                        <p class="text-xs text-gray-600">Mercedes S-Class inventory running low</p>
-                        <p class="text-xs text-gray-400 mt-1">3 hours ago</p>
-                    </div>
-                </div>
-                <div class="p-3 border-t border-gray-200">
-                    <a href="#" class="text-sm text-admin-blue hover:underline">View all notifications</a>
-                </div>
-            </div>
-        </div>
+        
 
         <!-- Quick Actions -->
         <div class="relative" x-data="{ open: false }">

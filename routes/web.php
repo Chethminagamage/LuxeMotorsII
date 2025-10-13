@@ -8,12 +8,19 @@ use App\Http\Controllers\Auth\AdminAuthController;
 
 Route::get('/', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
 
+// Vehicle search routes
+Route::get('/search', [App\Http\Controllers\VehicleSearchController::class, 'search'])->name('vehicles.search');
+
 // Brand routes for customer-facing website
 Route::get('/brands', [App\Http\Controllers\BrandController::class, 'index'])->name('brands.index');
 Route::get('/brands/{brand}', [App\Http\Controllers\BrandController::class, 'show'])->name('brands.show');
 
 // Product detail route
 Route::get('/product/{id}', [App\Http\Controllers\BrandController::class, 'showProduct'])->name('product.show');
+
+// Static pages
+Route::view('/about', 'about.index')->name('about');
+Route::view('/contact', 'contact.index')->name('contact');
 
 // Cart and Wishlist routes (require authentication)
 Route::middleware('auth:customer')->group(function () {
@@ -38,6 +45,10 @@ Route::middleware('auth:customer')->group(function () {
     Route::post('/checkout', [App\Http\Controllers\CheckoutController::class, 'store'])->name('checkout.store');
     Route::get('/checkout/success/{order}', [App\Http\Controllers\CheckoutController::class, 'success'])->name('checkout.success');
     
+    // Payment routes
+    Route::get('/payment', [App\Http\Controllers\PaymentController::class, 'index'])->name('payment.index');
+    Route::post('/payment/process', [App\Http\Controllers\PaymentController::class, 'process'])->name('payment.process');
+    
     // Customer Orders
     Route::get('/my-orders', \App\Livewire\CustomerOrders::class)->name('customer.orders');
     
@@ -55,6 +66,8 @@ Route::post('/register', [App\Http\Controllers\Auth\RegisterController::class, '
 Route::prefix('admin')->group(function () {
     Route::get('/login', [AdminAuthController::class, 'showLoginForm'])->name('admin.login');
     Route::post('/login', [AdminAuthController::class, 'login'])->middleware('throttle:admin-login');
+    Route::get('/two-factor-challenge', [AdminAuthController::class, 'showTwoFactorChallenge'])->name('admin.two-factor.challenge');
+    Route::post('/two-factor-challenge', [AdminAuthController::class, 'twoFactorChallenge'])->name('admin.two-factor.login');
     Route::post('/logout', [AdminAuthController::class, 'logout'])->middleware('auth:admin')->name('admin.logout');
     Route::get('/logout', [AdminAuthController::class, 'logout'])->middleware('auth:admin')->name('admin.logout.get'); // For testing
 });
@@ -93,6 +106,11 @@ Route::prefix('admin')->middleware(['auth.admin:admin', 'admin'])->group(functio
     
     // Redirect old Livewire customer management to new HTML version
     Route::get('/customers-livewire', \App\Livewire\CustomerManagement::class)->name('admin.customer-management-livewire');
+    
+    // Admin settings
+    Route::get('/settings', function () {
+        return view('admin.settings');
+    })->name('admin.settings');
     
     // Admin API token generation route for AJAX
     Route::post('/api-token', function () {

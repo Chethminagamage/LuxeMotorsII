@@ -6,6 +6,12 @@
         </div>
     @endif
 
+    @if (session()->has('error'))
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+            <div class="text-red-800">{{ session('error') }}</div>
+        </div>
+    @endif
+
     {{-- Stats Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
         <div class="bg-white rounded-lg shadow p-6">
@@ -113,11 +119,16 @@
             </div>
         </div>
 
-        <div class="overflow-hidden">
-            @if(empty($orders))
+        <div class="overflow-hidden" wire:loading.class="opacity-50">
+            @if($loading)
+                <div class="text-center py-12">
+                    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                    <p class="mt-2 text-sm text-gray-500">Loading orders...</p>
+                </div>
+            @elseif(empty($orders))
                 <div class="text-center py-12">
                     <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 0 012 2"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
                     </svg>
                     <h3 class="mt-2 text-sm font-medium text-gray-900">No orders found</h3>
                     <p class="mt-1 text-sm text-gray-500">No orders match your current filters.</p>
@@ -137,7 +148,7 @@
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
                             @foreach($orders as $order)
-                                <tr class="hover:bg-gray-50">
+                                <tr class="hover:bg-gray-50" wire:key="order-{{ $order['id'] }}">
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                                         #{{ $order['id'] }}
                                     </td>
@@ -146,7 +157,16 @@
                                         <div class="text-sm text-gray-500">{{ $order['customer']['user']['email'] ?? 'N/A' }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <x-admin.status-badge :status="$order['status']" />
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                                            @if($order['status'] === 'pending') bg-yellow-100 text-yellow-800
+                                            @elseif($order['status'] === 'processing') bg-blue-100 text-blue-800  
+                                            @elseif($order['status'] === 'shipped') bg-purple-100 text-purple-800
+                                            @elseif($order['status'] === 'delivered') bg-green-100 text-green-800
+                                            @elseif($order['status'] === 'cancelled') bg-red-100 text-red-800
+                                            @else bg-gray-100 text-gray-800
+                                            @endif">
+                                            {{ ucfirst($order['status']) }}
+                                        </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                                         ${{ number_format($order['total'], 2) }}
@@ -155,24 +175,26 @@
                                         {{ \Carbon\Carbon::parse($order['created_at'])->format('M d, Y') }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <button 
-                                            wire:click="viewOrder({{ $order['id'] }})"
-                                            class="text-indigo-600 hover:text-indigo-900 mr-3"
-                                        >
-                                            View
-                                        </button>
-                                        <button 
-                                            wire:click="editOrder({{ $order['id'] }})"
-                                            class="text-yellow-600 hover:text-yellow-900 mr-3"
-                                        >
-                                            Edit
-                                        </button>
-                                        <button 
-                                            wire:click="confirmDelete({{ $order['id'] }})"
-                                            class="text-red-600 hover:text-red-900"
-                                        >
-                                            Delete
-                                        </button>
+                                        <div class="flex justify-end space-x-2">
+                                            <button 
+                                                wire:click="viewOrder({{ $order['id'] }})"
+                                                class="inline-flex items-center px-3 py-1 border border-transparent text-sm leading-4 font-medium rounded-md text-indigo-700 bg-indigo-100 hover:bg-indigo-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                                            >
+                                                View
+                                            </button>
+                                            <button 
+                                                wire:click="editOrder({{ $order['id'] }})"
+                                                class="inline-flex items-center px-3 py-1 border border-transparent text-sm leading-4 font-medium rounded-md text-orange-700 bg-orange-100 hover:bg-orange-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500"
+                                            >
+                                                Edit
+                                            </button>
+                                            <button 
+                                                wire:click="confirmDelete({{ $order['id'] }})"
+                                                class="inline-flex items-center px-3 py-1 border border-transparent text-sm leading-4 font-medium rounded-md text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -185,36 +207,87 @@
 
     {{-- View Order Modal --}}
     @if($showViewModal && $selectedOrder)
-        <div class="fixed inset-0 z-50 overflow-y-auto">
+        <div class="fixed inset-0 z-50 overflow-y-auto" wire:key="view-modal-{{ $selectedOrder['id'] }}">
             <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
                 <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" wire:click="$set('showViewModal', false)"></div>
-                <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full">
                     <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                        <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">Order Details - #{{ $selectedOrder['id'] }}</h3>
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Customer</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ $selectedOrder['customer']['user']['name'] ?? 'N/A' }}</p>
-                                <p class="text-sm text-gray-500">{{ $selectedOrder['customer']['user']['email'] ?? 'N/A' }}</p>
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-xl leading-6 font-medium text-gray-900">Order Details</h3>
+                            <span class="bg-blue-100 text-blue-800 text-sm font-medium px-2.5 py-0.5 rounded">#{{ $selectedOrder['id'] }}</span>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Customer Information -->
+                            <div class="space-y-4">
+                                <h4 class="text-lg font-medium text-gray-900">Customer Information</h4>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Name</label>
+                                    <p class="mt-1 text-sm text-gray-900">{{ $selectedOrder['customer']['user']['name'] ?? 'N/A' }}</p>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Email</label>
+                                    <p class="mt-1 text-sm text-gray-900">{{ $selectedOrder['customer']['user']['email'] ?? 'N/A' }}</p>
+                                </div>
+                                @if($selectedOrder['phone'] ?? null)
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Phone</label>
+                                    <p class="mt-1 text-sm text-gray-900">{{ $selectedOrder['phone'] }}</p>
+                                </div>
+                                @endif
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Status</label>
-                                <div class="mt-1">
-                                    <x-admin.status-badge :status="$selectedOrder['status']" />
+                            
+                            <!-- Order Information -->
+                            <div class="space-y-4">
+                                <h4 class="text-lg font-medium text-gray-900">Order Information</h4>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Status</label>
+                                    <div class="mt-1">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                                            @if($selectedOrder['status'] === 'pending') bg-yellow-100 text-yellow-800
+                                            @elseif($selectedOrder['status'] === 'processing') bg-blue-100 text-blue-800  
+                                            @elseif($selectedOrder['status'] === 'shipped') bg-purple-100 text-purple-800
+                                            @elseif($selectedOrder['status'] === 'delivered') bg-green-100 text-green-800
+                                            @elseif($selectedOrder['status'] === 'cancelled') bg-red-100 text-red-800
+                                            @else bg-gray-100 text-gray-800
+                                            @endif">
+                                            {{ ucfirst($selectedOrder['status']) }}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Total Amount</label>
+                                    <p class="mt-1 text-lg font-semibold text-gray-900">${{ number_format($selectedOrder['total'], 2) }}</p>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Order Date</label>
+                                    <p class="mt-1 text-sm text-gray-900">{{ \Carbon\Carbon::parse($selectedOrder['created_at'])->format('M d, Y g:i A') }}</p>
                                 </div>
                             </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Total Amount</label>
-                                <p class="mt-1 text-sm text-gray-900">${{ number_format($selectedOrder['total'], 2) }}</p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700">Order Date</label>
-                                <p class="mt-1 text-sm text-gray-900">{{ \Carbon\Carbon::parse($selectedOrder['created_at'])->format('M d, Y g:i A') }}</p>
-                            </div>
                         </div>
+                        
+                        @if($selectedOrder['special_instructions'] ?? null)
+                        <div class="mt-6">
+                            <label class="block text-sm font-medium text-gray-700">Special Instructions</label>
+                            <p class="mt-1 text-sm text-gray-900 bg-gray-50 p-3 rounded-md">{{ $selectedOrder['special_instructions'] }}</p>
+                        </div>
+                        @endif
                     </div>
                     <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                        <button wire:click="$set('showViewModal', false)" type="button" class="w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 sm:ml-3 sm:w-auto sm:text-sm">Close</button>
+                        <button 
+                            wire:click="editOrder({{ $selectedOrder['id'] }})" 
+                            type="button" 
+                            class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 sm:ml-3 sm:w-auto sm:text-sm"
+                        >
+                            Edit Order
+                        </button>
+                        <button 
+                            wire:click="$set('showViewModal', false)" 
+                            type="button" 
+                            class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
+                        >
+                            Close
+                        </button>
                     </div>
                 </div>
             </div>
@@ -223,26 +296,61 @@
 
     {{-- Edit Order Modal --}}
     @if($showEditModal && $selectedOrder)
-        <div class="fixed inset-0 z-50 overflow-y-auto">
+        <div class="fixed inset-0 z-50 overflow-y-auto" wire:key="edit-modal-{{ $selectedOrder['id'] }}">
             <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
                 <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" wire:click="$set('showEditModal', false)"></div>
                 <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
                     <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                        <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">Edit Order - #{{ $selectedOrder['id'] }}</h3>
-                        <div>
-                            <label for="editStatus" class="block text-sm font-medium text-gray-700">Status</label>
-                            <select wire:model="editStatus" id="editStatus" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md">
-                                <option value="pending">Pending</option>
-                                <option value="processing">Processing</option>
-                                <option value="shipped">Shipped</option>
-                                <option value="delivered">Delivered</option>
-                                <option value="cancelled">Cancelled</option>
-                            </select>
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-xl leading-6 font-medium text-gray-900">Edit Order</h3>
+                            <span class="bg-blue-100 text-blue-800 text-sm font-medium px-2.5 py-0.5 rounded">#{{ $selectedOrder['id'] }}</span>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <!-- Customer Info (Read Only) -->
+                            <div class="bg-gray-50 p-4 rounded-md">
+                                <h4 class="text-sm font-medium text-gray-700 mb-2">Customer</h4>
+                                <p class="text-sm text-gray-900">{{ $selectedOrder['customer']['user']['name'] ?? 'N/A' }}</p>
+                                <p class="text-sm text-gray-500">{{ $selectedOrder['customer']['user']['email'] ?? 'N/A' }}</p>
+                            </div>
+                            
+                            <!-- Status -->
+                            <div>
+                                <label for="editStatus" class="block text-sm font-medium text-gray-700 mb-2">Order Status</label>
+                                <select wire:model="editStatus" id="editStatus" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md">
+                                    <option value="pending">🟡 Pending</option>
+                                    <option value="processing">🔵 Processing</option>
+                                    <option value="shipped">🟣 Shipped</option>
+                                    <option value="delivered">🟢 Delivered</option>
+                                    <option value="cancelled">🔴 Cancelled</option>
+                                </select>
+                                <p class="mt-1 text-sm text-gray-500">Current status: 
+                                    <span class="font-medium capitalize">{{ $selectedOrder['status'] }}</span>
+                                </p>
+                            </div>
+                            
+                            <!-- Total Amount (Read Only) -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Total Amount</label>
+                                <p class="text-lg font-semibold text-gray-900">${{ number_format($selectedOrder['total'], 2) }}</p>
+                            </div>
                         </div>
                     </div>
                     <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                        <button wire:click="updateOrder" type="button" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 sm:ml-3 sm:w-auto sm:text-sm">Update</button>
-                        <button wire:click="$set('showEditModal', false)" type="button" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">Cancel</button>
+                        <button 
+                            wire:click="updateOrder" 
+                            type="button" 
+                            class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:ml-3 sm:w-auto sm:text-sm"
+                        >
+                            Update Status
+                        </button>
+                        <button 
+                            wire:click="$set('showEditModal', false)" 
+                            type="button" 
+                            class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
+                        >
+                            Cancel
+                        </button>
                     </div>
                 </div>
             </div>
@@ -263,9 +371,9 @@
                                 </svg>
                             </div>
                             <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                                <h3 class="text-lg leading-6 font-medium text-gray-900">Delete Order</h3>
+                                <h3 class="text-lg leading-6 font-medium text-gray-900">Delete Order #{{ $orderToDelete }}</h3>
                                 <div class="mt-2">
-                                    <p class="text-sm text-gray-500">Are you sure you want to delete this order? This action cannot be undone.</p>
+                                    <p class="text-sm text-gray-500">Are you sure you want to delete this order? This action cannot be undone and all order data will be permanently removed.</p>
                                 </div>
                             </div>
                         </div>

@@ -57,14 +57,6 @@
             Customers
         </x-admin.nav-item>
 
-        <!-- Analytics -->
-        <x-admin.nav-item 
-            :href="route('admin.analytics')" 
-            :active="request()->routeIs('admin.analytics')"
-            icon="chart-bar">
-            Analytics
-        </x-admin.nav-item>
-
         <!-- Settings -->
         <div class="pt-4 border-t border-blue-600/30">
             <x-admin.nav-item 

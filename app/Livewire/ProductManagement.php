@@ -263,10 +263,10 @@ class ProductManagement extends Component
             }
             
             $product->update($mongoData);
-            session()->flash('message', 'Vehicle updated successfully in MongoDB!');
+            session()->flash('message', 'Vehicle updated successfully!');
         } else {
             MongoProduct::create($mongoData);
-            session()->flash('message', 'Vehicle added successfully to MongoDB!');
+            session()->flash('message', 'Vehicle added successfully!');
         }
 
         $this->resetForm();

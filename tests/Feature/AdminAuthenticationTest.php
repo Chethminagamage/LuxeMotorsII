@@ -15,19 +15,6 @@ class AdminAuthenticationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        
-        // Disable reCAPTCHA for all tests
-        config([
-            'services.recaptcha.enabled' => false,
-            'services.recaptcha.site_key' => null,
-            'services.recaptcha.secret_key' => null,
-        ]);
-
-        // Mock the RecaptchaService
-        $this->mock(\App\Services\RecaptchaService::class, function ($mock) {
-            $mock->shouldReceive('isEnabled')->andReturn(false);
-            $mock->shouldReceive('verify')->andReturn(['success' => true, 'message' => 'Success']);
-        });
     }
 
     /**
@@ -56,7 +43,6 @@ class AdminAuthenticationTest extends TestCase
         $response = $this->post('/admin/login', [
             'email' => 'admin@luxemotors.com',
             'password' => 'wrong-password',
-            'g-recaptcha-response' => 'test-token', // Mock reCAPTCHA response
         ]);
 
         $response->assertSessionHasErrors(['email']);
@@ -120,7 +106,6 @@ class AdminAuthenticationTest extends TestCase
             $this->post('/admin/login', [
                 'email' => 'admin@luxemotors.com',
                 'password' => 'wrong-password',
-                'g-recaptcha-response' => 'test-token', // Mock reCAPTCHA response
             ]);
         }
 

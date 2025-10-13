@@ -208,13 +208,13 @@
                     @forelse($topProducts as $product)
                         <div class="flex items-center justify-between py-3 {{ !$loop->last ? 'border-b border-gray-200' : '' }}">
                             <div class="flex-1 min-w-0">
-                                <p class="text-sm font-medium text-gray-900 truncate">{{ $product->name }}</p>
-                                <p class="text-xs text-gray-500">${{ number_format($product->price, 2) }}</p>
+                                <p class="text-sm font-medium text-gray-900 truncate">{{ $product['name'] }}</p>
+                                <p class="text-xs text-gray-500">${{ number_format($product['price'], 2) }}</p>
                             </div>
                             <div class="flex items-center space-x-4">
                                 <div class="text-right">
-                                    <p class="text-sm font-medium text-gray-900">{{ $product->total_sold }} sold</p>
-                                    <p class="text-xs text-gray-500">${{ number_format($product->total_revenue, 2) }}</p>
+                                    <p class="text-sm font-medium text-gray-900">{{ $product['total_sold'] }} sold</p>
+                                    <p class="text-xs text-gray-500">${{ number_format($product['total_revenue'], 2) }}</p>
                                 </div>
                                 <div class="w-2 h-8 bg-admin-blue rounded-full"></div>
                             </div>

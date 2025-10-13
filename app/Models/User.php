@@ -225,4 +225,39 @@ class User extends Authenticatable implements MustVerifyEmail
 
         return (int) $this->locked_until->diffInMinutes(now());
     }
+
+    /**
+     * Confirm a two factor authentication code.
+     */
+    public function confirmTwoFactorAuth(string $code): bool
+    {
+        return $this->hasEnabledTwoFactorAuthentication() 
+            && app(\Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider::class)
+                ->verify(decrypt($this->two_factor_secret), $code);
+    }
+
+    /**
+     * Recover using a two factor recovery code.
+     */
+    public function recoverTwoFactorAuth(string $code): bool
+    {
+        if (!$this->hasEnabledTwoFactorAuthentication()) {
+            return false;
+        }
+
+        $recoveryCodes = json_decode(decrypt($this->two_factor_recovery_codes), true);
+
+        if (!is_array($recoveryCodes) || !in_array($code, $recoveryCodes)) {
+            return false;
+        }
+
+        // Remove the used recovery code
+        $this->forceFill([
+            'two_factor_recovery_codes' => encrypt(json_encode(
+                array_diff($recoveryCodes, [$code])
+            )),
+        ])->save();
+
+        return true;
+    }
 }

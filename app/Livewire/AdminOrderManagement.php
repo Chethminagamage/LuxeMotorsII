@@ -12,6 +12,7 @@ class AdminOrderManagement extends Component
     public $stats = [];
     public $search = '';
     public $statusFilter = '';
+    public $loading = false;
     
     // Modal properties
     public $showViewModal = false;
@@ -39,25 +40,34 @@ class AdminOrderManagement extends Component
 
     public function loadOrders()
     {
-        $query = Order::with(['customer.user']);
+        try {
+            $this->loading = true;
+            
+            $query = Order::with(['customer.user']);
 
-        // Apply search filter
-        if (!empty($this->search)) {
-            $query->where(function ($q) {
-                $q->where('id', 'like', '%' . $this->search . '%')
-                  ->orWhereHas('customer.user', function ($userQuery) {
-                      $userQuery->where('name', 'like', '%' . $this->search . '%')
-                               ->orWhere('email', 'like', '%' . $this->search . '%');
-                  });
-            });
+            // Apply search filter
+            if (!empty($this->search)) {
+                $query->where(function ($q) {
+                    $q->where('id', 'like', '%' . $this->search . '%')
+                      ->orWhereHas('customer.user', function ($userQuery) {
+                          $userQuery->where('name', 'like', '%' . $this->search . '%')
+                                   ->orWhere('email', 'like', '%' . $this->search . '%');
+                      });
+                });
+            }
+
+            // Apply status filter
+            if (!empty($this->statusFilter)) {
+                $query->where('status', $this->statusFilter);
+            }
+
+            $this->orders = $query->orderBy('created_at', 'desc')->get()->toArray();
+        } catch (\Exception $e) {
+            session()->flash('error', 'Failed to load orders: ' . $e->getMessage());
+            $this->orders = [];
+        } finally {
+            $this->loading = false;
         }
-
-        // Apply status filter
-        if (!empty($this->statusFilter)) {
-            $query->where('status', $this->statusFilter);
-        }
-
-        $this->orders = $query->orderBy('created_at', 'desc')->get()->toArray();
     }
 
     public function loadStats()
@@ -72,34 +82,50 @@ class AdminOrderManagement extends Component
 
     public function viewOrder($orderId)
     {
-        $this->selectedOrder = Order::with('customer.user')->find($orderId);
-        if ($this->selectedOrder) {
-            $this->selectedOrder = $this->selectedOrder->toArray();
+        // Close any open modals first
+        $this->resetModals();
+        
+        $order = Order::with('customer.user')->find($orderId);
+        if ($order) {
+            $this->selectedOrder = $order->toArray();
             $this->showViewModal = true;
         }
     }
 
     public function editOrder($orderId)
     {
-        $this->selectedOrder = Order::with('customer.user')->find($orderId);
-        if ($this->selectedOrder) {
-            $this->selectedOrder = $this->selectedOrder->toArray();
+        // Close any open modals first
+        $this->resetModals();
+        
+        $order = Order::with('customer.user')->find($orderId);
+        if ($order) {
+            $this->selectedOrder = $order->toArray();
             $this->editStatus = $this->selectedOrder['status'];
             $this->showEditModal = true;
         }
     }
 
+    public function resetModals()
+    {
+        $this->showViewModal = false;
+        $this->showEditModal = false;
+        $this->showDeleteModal = false;
+        $this->selectedOrder = null;
+        $this->editStatus = '';
+        $this->orderToDelete = null;
+    }
+
     public function updateOrder()
     {
-        if ($this->selectedOrder) {
+        if ($this->selectedOrder && $this->editStatus) {
             $order = Order::find($this->selectedOrder['id']);
             if ($order) {
+                $oldStatus = $order->status;
                 $order->update(['status' => $this->editStatus]);
-                $this->showEditModal = false;
-                $this->selectedOrder = null;
-                $this->editStatus = '';
                 
-                session()->flash('message', 'Order status updated successfully!');
+                $this->resetModals();
+                
+                session()->flash('message', "Order #{$order->id} status updated from {$oldStatus} to {$this->editStatus}");
                 $this->loadOrders();
                 $this->loadStats();
             }
@@ -115,13 +141,17 @@ class AdminOrderManagement extends Component
     public function deleteOrder()
     {
         if ($this->orderToDelete) {
-            Order::find($this->orderToDelete)?->delete();
-            $this->showDeleteModal = false;
-            $this->orderToDelete = null;
-            
-            session()->flash('message', 'Order deleted successfully!');
-            $this->loadOrders();
-            $this->loadStats();
+            $order = Order::find($this->orderToDelete);
+            if ($order) {
+                $orderId = $order->id;
+                $order->delete();
+                
+                $this->resetModals();
+                
+                session()->flash('message', "Order #{$orderId} has been deleted successfully.");
+                $this->loadOrders();
+                $this->loadStats();
+            }
         }
     }
 

@@ -34,6 +34,9 @@
             @endisset
         </main>
 
+        <!-- Footer -->
+        @include('layouts.partials.footer')
+
         <!-- Page-specific scripts -->
         @stack('scripts')
         

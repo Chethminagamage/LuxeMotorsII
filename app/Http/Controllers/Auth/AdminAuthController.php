@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use App\Models\User;
 use App\Models\Admin;
-use App\Services\RecaptchaService;
 
 class AdminAuthController extends Controller
 {
@@ -33,8 +32,7 @@ class AdminAuthController extends Controller
     {
         $request->validate([
             'email' => 'required|email',
-            'password' => 'required|string|min:6',
-            'g-recaptcha-response' => ['required', new \App\Rules\RecaptchaRule()]
+            'password' => 'required|string|min:6'
         ]);
 
         // Find user by email
@@ -85,6 +83,15 @@ class AdminAuthController extends Controller
 
         // Reset failed login attempts on successful login
         $user->resetFailedAttempts();
+
+        // Check if user has 2FA enabled
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            // Store user ID in session for 2FA challenge
+            $request->session()->put('admin_two_factor_id', $user->id);
+            $request->session()->put('admin_two_factor_remember', $request->boolean('remember'));
+            
+            return redirect()->route('admin.two-factor.challenge');
+        }
 
         // Login the user using admin guard
         Auth::guard('admin')->login($user, $request->boolean('remember'));
@@ -175,5 +182,69 @@ class AdminAuthController extends Controller
                 'message' => 'Failed to generate token: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Show the admin two factor authentication challenge form.
+     */
+    public function showTwoFactorChallenge(Request $request)
+    {
+        if (!$request->session()->has('admin_two_factor_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        return view('auth.admin-two-factor-challenge');
+    }
+
+    /**
+     * Attempt to authenticate using admin two factor authentication code.
+     */
+    public function twoFactorChallenge(Request $request)
+    {
+        $userId = $request->session()->get('admin_two_factor_id');
+        
+        if (!$userId) {
+            return redirect()->route('admin.login');
+        }
+
+        $user = User::find($userId);
+        
+        if (!$user) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'code' => 'nullable|string',
+            'recovery_code' => 'nullable|string',
+        ]);
+
+        if ($code = $request->code) {
+            if ($user->confirmTwoFactorAuth($code)) {
+                return $this->loginUserAfterTwoFactor($request, $user);
+            }
+        } elseif ($recoveryCode = $request->recovery_code) {
+            if ($user->recoverTwoFactorAuth($recoveryCode)) {
+                return $this->loginUserAfterTwoFactor($request, $user);
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'code' => [__('The provided two factor authentication code was invalid.')],
+        ]);
+    }
+
+    /**
+     * Login the admin user after successful two factor authentication.
+     */
+    protected function loginUserAfterTwoFactor(Request $request, User $user)
+    {
+        $remember = $request->session()->get('admin_two_factor_remember', false);
+        
+        Auth::guard('admin')->login($user, $remember);
+        
+        $request->session()->forget(['admin_two_factor_id', 'admin_two_factor_remember']);
+        $request->session()->regenerate();
+        
+        return redirect()->intended(route('admin.dashboard'));
     }
 }

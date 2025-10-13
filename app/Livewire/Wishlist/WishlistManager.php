@@ -67,6 +67,27 @@ class WishlistManager extends Component
                             $productDetails['price_numeric'] = floatval($productDetails['price'] ?? 0);
                         }
                         
+                        // Normalize field names for consistency
+                        $productDetails['make'] = $productDetails['brand'] ?? 'Unknown';
+                        $productDetails['images'] = [];
+                        
+                        // Combine main_image and gallery_images into a single images array
+                        if (isset($productDetails['main_image']) && !empty($productDetails['main_image'])) {
+                            $productDetails['images'][] = asset('storage/' . $productDetails['main_image']);
+                        }
+                        if (isset($productDetails['gallery_images']) && !empty($productDetails['gallery_images'])) {
+                            // Decode gallery_images if it's a JSON string
+                            $galleryImages = $productDetails['gallery_images'];
+                            if (is_string($galleryImages)) {
+                                $galleryImages = json_decode($galleryImages, true);
+                            }
+                            if (is_array($galleryImages)) {
+                                foreach ($galleryImages as $image) {
+                                    $productDetails['images'][] = asset('storage/' . $image);
+                                }
+                            }
+                        }
+                        
                         // Create a new object with both item and product details
                         $itemWithProduct = (object) [
                             'id' => $item->id,

@@ -113,33 +113,10 @@
                     </label>
                 </div>
 
-                <!-- reCAPTCHA -->
-                @php
-                    $recaptchaService = new \App\Services\RecaptchaService();
-                @endphp
-                @if($recaptchaService->isEnabled())
-                    <div class="space-y-2">
-                        <label class="block text-sm font-medium text-gray-700">Security Verification</label>
-                        <div class="flex justify-center">
-                            <div class="g-recaptcha" 
-                                 data-sitekey="{{ $recaptchaService->getSiteKey() }}" 
-                                 data-theme="light"
-                                 data-callback="enableAdminSubmitButton"
-                                 data-expired-callback="disableAdminSubmitButton">
-                            </div>
-                        </div>
-                        @error('g-recaptcha-response')
-                            <p class="text-red-600 text-sm">{{ $message }}</p>
-                        @enderror
-                    </div>
-                @endif
-
                 <!-- Login Button -->
                 <button 
                     type="submit" 
-                    id="admin-submit-button"
-                    @if($recaptchaService->isEnabled()) disabled @endif
-                    class="w-full bg-admin-blue text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-admin-blue focus:ring-offset-2 transition-colors duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="w-full bg-admin-blue text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-admin-blue focus:ring-offset-2 transition-colors duration-200 font-medium"
                 >
                     Sign In
                 </button>
@@ -181,38 +158,6 @@
             </div>
         </div>
     </div>
-
-    @if($recaptchaService->isEnabled())
-        <!-- reCAPTCHA Scripts -->
-        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
-        <script>
-            function enableAdminSubmitButton() {
-                document.getElementById('admin-submit-button').disabled = false;
-            }
-
-            function disableAdminSubmitButton() {
-                document.getElementById('admin-submit-button').disabled = true;
-            }
-
-            // Handle reCAPTCHA loading errors
-            window.addEventListener('load', function() {
-                if (typeof grecaptcha === 'undefined') {
-                    console.warn('reCAPTCHA failed to load for admin login');
-                    // Enable form submission if reCAPTCHA fails to load
-                    setTimeout(function() {
-                        if (document.getElementById('admin-submit-button').disabled) {
-                            document.getElementById('admin-submit-button').disabled = false;
-                            // Show a warning message
-                            const recaptchaContainer = document.querySelector('.g-recaptcha');
-                            if (recaptchaContainer) {
-                                recaptchaContainer.innerHTML = '<p class="text-yellow-600 text-sm">reCAPTCHA could not be loaded. Proceeding with reduced security.</p>';
-                            }
-                        }
-                    }, 5000);
-                }
-            });
-        </script>
-    @endif
 
     <script>
         // Show security notice after 2 seconds

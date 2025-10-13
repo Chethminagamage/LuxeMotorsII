@@ -154,20 +154,19 @@
     </div>
 
     <!-- Create Customer Modal -->
-    <div id="createCustomerModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 z-50">
-        <div class="flex items-center justify-center min-h-screen px-4">
-            <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
-                <div class="px-6 py-4 border-b border-gray-200">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-lg font-semibold text-gray-900">Add New Customer</h3>
-                        <button onclick="customerManager.closeModal('createCustomerModal')" 
-                                class="text-gray-400 hover:text-gray-600 transition-colors">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                            </svg>
-                        </button>
-                    </div>
+    <div id="createCustomerModal" class="modal-container hidden fixed inset-0 bg-gray-600 bg-opacity-50 backdrop-blur-sm z-50 items-center justify-center p-4">
+        <div class="modal-content bg-white rounded-lg shadow-xl w-full max-w-md mx-auto">
+            <div class="px-6 py-4 border-b border-gray-200">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-gray-900">Add New Customer</h3>
+                    <button onclick="customerManager.closeModal('createCustomerModal')" 
+                            class="text-gray-400 hover:text-gray-600 transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
                 </div>
+            </div>
                 
                 <form id="createCustomerForm" class="px-6 py-4 space-y-4">
                     <div>
@@ -214,9 +213,8 @@
     </div>
 
     <!-- Edit Customer Modal -->
-    <div id="editCustomerModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 z-50">
-        <div class="flex items-center justify-center min-h-screen px-4">
-            <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+    <div id="editCustomerModal" class="modal-container hidden fixed inset-0 bg-gray-600 bg-opacity-50 backdrop-blur-sm z-50 items-center justify-center p-4">
+        <div class="modal-content bg-white rounded-lg shadow-xl w-full max-w-md mx-auto">
                 <div class="px-6 py-4 border-b border-gray-200">
                     <div class="flex items-center justify-between">
                         <h3 class="text-lg font-semibold text-gray-900">Edit Customer</h3>
@@ -276,4 +274,18 @@
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="{{ asset('js/admin/customer-management.js') }}"></script>
+    
+    <style>
+        /* Modal animation */
+        .modal-content {
+            transform: scale(0.95);
+            opacity: 0;
+            transition: all 0.2s ease-in-out;
+        }
+        
+        .modal-container:not(.hidden) .modal-content {
+            transform: scale(1);
+            opacity: 1;
+        }
+    </style>
 </x-admin.layout>
