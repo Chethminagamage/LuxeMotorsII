@@ -171,34 +171,3 @@ Route::middleware([
         return view('profile.show');
     })->name('profile.show');
 });
-
-// Temporary route to create admin - REMOVE AFTER USE
-Route::get('/create-admin-now', function () {
-    // Delete existing admin records
-    $existingUser = \App\Models\User::where('email', 'admin@luxemotors.com')->first();
-    if ($existingUser) {
-        \App\Models\Admin::where('user_id', $existingUser->id)->delete();
-        $existingUser->delete();
-    }
-    
-    // Create fresh admin user
-    $user = \App\Models\User::create([
-        'name' => 'LuxeMotors Admin',
-        'email' => 'admin@luxemotors.com',
-        'password' => \Hash::make('password'),
-        'user_type' => 'admin',
-        'email_verified_at' => now(),
-        'failed_login_attempts' => 0,
-        'locked_until' => null,
-    ]);
-    
-    // Create corresponding Admin record
-    $admin = \App\Models\Admin::create([
-        'user_id' => $user->id,
-        'permissions' => json_encode(['*']), // Full permissions
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
-    
-    return 'Complete admin created! Email: admin@luxemotors.com, Password: password';
-});
