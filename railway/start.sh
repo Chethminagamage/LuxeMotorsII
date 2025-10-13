@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 # Railway startup script for LuxeMotors Laravel App
 set -e

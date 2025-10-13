@@ -41,6 +41,9 @@ docker-compose*.yml
 *.md
 README*
 
+# Railway config (copied separately)
+railway/
+
 # Tests
 tests/
 phpunit.xml

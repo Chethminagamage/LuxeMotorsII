@@ -35,10 +35,38 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 # Set working directory
 WORKDIR /var/www/html
 
-# Copy composer files first
+# Create necessary directories first
+RUN mkdir -p /var/log/supervisor /var/run /etc/nginx/http.d /etc/supervisor/conf.d
+
+# Copy Railway configuration files first
+COPY railway/nginx.conf /etc/nginx/http.d/default.conf
+COPY railway/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+
+# Create startup script inline
+RUN echo '#!/bin/sh' > /usr/local/bin/start.sh && \
+    echo 'set -e' >> /usr/local/bin/start.sh && \
+    echo 'echo "🚀 Starting LuxeMotors on Railway..."' >> /usr/local/bin/start.sh && \
+    echo 'export PORT=${PORT:-80}' >> /usr/local/bin/start.sh && \
+    echo 'echo "📍 Port configured: $PORT"' >> /usr/local/bin/start.sh && \
+    echo 'sed -i "s/listen 80;/listen $PORT;/" /etc/nginx/http.d/default.conf' >> /usr/local/bin/start.sh && \
+    echo 'echo "⚙️ Configuring Laravel..."' >> /usr/local/bin/start.sh && \
+    echo 'cd /var/www/html' >> /usr/local/bin/start.sh && \
+    echo 'php artisan key:generate --force || true' >> /usr/local/bin/start.sh && \
+    echo 'php artisan storage:link || true' >> /usr/local/bin/start.sh && \
+    echo 'php artisan config:cache || true' >> /usr/local/bin/start.sh && \
+    echo 'php artisan route:cache || true' >> /usr/local/bin/start.sh && \
+    echo 'php artisan view:cache || true' >> /usr/local/bin/start.sh && \
+    echo 'chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache' >> /usr/local/bin/start.sh && \
+    echo 'chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache' >> /usr/local/bin/start.sh && \
+    echo 'echo "✅ Laravel configuration complete!"' >> /usr/local/bin/start.sh && \
+    echo 'echo "🎯 Starting services..."' >> /usr/local/bin/start.sh && \
+    echo 'exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf' >> /usr/local/bin/start.sh && \
+    chmod +x /usr/local/bin/start.sh
+
+# Copy composer files
 COPY composer.json composer.lock ./
 
-# Copy application code (needed for artisan commands)
+# Copy application code (needed for artisan commands)  
 COPY . .
 
 # Install Node dependencies and build frontend assets
@@ -51,17 +79,6 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 RUN chown -R www-data:www-data /var/www/html
 RUN chmod -R 755 /var/www/html/storage
 RUN chmod -R 755 /var/www/html/bootstrap/cache
-
-# Create necessary directories
-RUN mkdir -p /var/log/supervisor /var/run /etc/nginx/http.d /etc/supervisor/conf.d
-
-# Copy Railway configuration files
-COPY railway/nginx.conf /etc/nginx/http.d/default.conf
-COPY railway/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-
-# Copy and make startup script executable
-COPY railway/start.sh /usr/local/bin/start.sh
-RUN chmod +x /usr/local/bin/start.sh
 
 # Expose port (Railway will set the PORT environment variable)
 EXPOSE 80
