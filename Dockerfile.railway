@@ -48,6 +48,9 @@ sleep 10\n\
 # Generate app key if needed\n\
 php artisan key:generate --force || echo "Key exists"\n\
 \n\
+# Create storage symlink for images\n\
+php artisan storage:link || echo "Storage link exists"\n\
+\n\
 # Clear caches\n\
 php artisan config:clear\n\
 php artisan cache:clear || echo "Cache clear skipped"\n\
