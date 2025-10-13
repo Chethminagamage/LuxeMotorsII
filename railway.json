@@ -6,6 +6,6 @@
   },
   "deploy": {
     "healthcheckPath": "/health.php",
-    "healthcheckTimeout": 100
+    "healthcheckTimeout": 60
   }
 }
