@@ -69,7 +69,6 @@ Route::prefix('admin')->group(function () {
     Route::get('/two-factor-challenge', [AdminAuthController::class, 'showTwoFactorChallenge'])->name('admin.two-factor.challenge');
     Route::post('/two-factor-challenge', [AdminAuthController::class, 'twoFactorChallenge'])->name('admin.two-factor.login');
     Route::post('/logout', [AdminAuthController::class, 'logout'])->middleware('auth:admin')->name('admin.logout');
-    Route::get('/logout', [AdminAuthController::class, 'logout'])->middleware('auth:admin')->name('admin.logout.get'); // For testing
 });
 
 // Social Authentication Routes (Customer only)
@@ -165,43 +164,10 @@ Route::middleware([
     // Default Jetstream dashboard (for customers)
     Route::get('/dashboard', \App\Livewire\CustomerDashboard::class)->name('dashboard');
     
-    // Debug route to check authentication state
-    Route::get('/debug-auth', function () {
-        return response()->json([
-            'customer_guard' => [
-                'authenticated' => Auth::guard('customer')->check(),
-                'user' => Auth::guard('customer')->user() ? Auth::guard('customer')->user()->toArray() : null
-            ],
-            'default_guard' => [
-                'authenticated' => Auth::check(),
-                'user' => Auth::user() ? Auth::user()->toArray() : null,
-                'guard_name' => config('auth.defaults.guard')
-            ],
-            'web_guard' => [
-                'authenticated' => Auth::guard('web')->check(),
-                'user' => Auth::guard('web')->user() ? Auth::guard('web')->user()->toArray() : null
-            ],
-            'admin_guard' => [
-                'authenticated' => Auth::guard('admin')->check(),
-                'user' => Auth::guard('admin')->user() ? Auth::guard('admin')->user()->toArray() : null
-            ]
-        ]);
-    })->name('debug.auth');
+
     
     // Override Jetstream profile route to use customer guard
     Route::get('/user/profile', function () {
-        // Debug authentication state
-        $customerUser = Auth::guard('customer')->user();
-        $defaultUser = Auth::user();
-        
-        // Log debug information (will show in Laravel log)
-        \Log::info('Profile Debug', [
-            'customer_guard_user' => $customerUser ? $customerUser->toArray() : null,
-            'default_guard_user' => $defaultUser ? $defaultUser->toArray() : null,
-            'active_guards' => array_keys(config('auth.guards')),
-            'default_guard' => config('auth.defaults.guard')
-        ]);
-        
         return view('profile.show');
     })->name('profile.show');
 });
