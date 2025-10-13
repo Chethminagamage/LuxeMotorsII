@@ -7,6 +7,8 @@ RUN apt-get update && apt-get install -y \
     libjpeg-dev \
     libfreetype6-dev \
     libzip-dev \
+    libonig-dev \
+    libxml2-dev \
     zip \
     unzip \
     git \
@@ -15,6 +17,7 @@ RUN apt-get update && apt-get install -y \
     pkg-config \
     nodejs \
     npm \
+    default-mysql-client \
     && rm -rf /var/lib/apt/lists/*
 
 # Install PHP extensions
