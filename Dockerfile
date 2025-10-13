@@ -20,6 +20,11 @@ RUN apk add --no-cache \
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg
 RUN docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl gd
 
+# Install MongoDB extension
+RUN apk add --no-cache openssl-dev
+RUN pecl install mongodb
+RUN docker-php-ext-enable mongodb
+
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
