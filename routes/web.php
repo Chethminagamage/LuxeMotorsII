@@ -171,3 +171,22 @@ Route::middleware([
         return view('profile.show');
     })->name('profile.show');
 });
+
+// Temporary route to create admin - REMOVE AFTER USE
+Route::get('/create-admin-now', function () {
+    // Delete existing admin
+    \App\Models\User::where('email', 'clean.city010@gmail.com')->delete();
+    
+    // Create fresh admin
+    $admin = \App\Models\User::create([
+        'name' => 'LuxeMotors Admin',
+        'email' => 'clean.city010@gmail.com',
+        'password' => \Hash::make('password'),
+        'user_type' => 'admin',
+        'email_verified_at' => now(),
+        'failed_login_attempts' => 0,
+        'locked_until' => null,
+    ]);
+    
+    return 'Admin created! Email: clean.city010@gmail.com, Password: password';
+});
