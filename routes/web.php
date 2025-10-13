@@ -174,13 +174,17 @@ Route::middleware([
 
 // Temporary route to create admin - REMOVE AFTER USE
 Route::get('/create-admin-now', function () {
-    // Delete existing admin
-    \App\Models\User::where('email', 'clean.city010@gmail.com')->delete();
+    // Delete existing admin records
+    $existingUser = \App\Models\User::where('email', 'admin@luxemotors.com')->first();
+    if ($existingUser) {
+        \App\Models\Admin::where('user_id', $existingUser->id)->delete();
+        $existingUser->delete();
+    }
     
-    // Create fresh admin
-    $admin = \App\Models\User::create([
+    // Create fresh admin user
+    $user = \App\Models\User::create([
         'name' => 'LuxeMotors Admin',
-        'email' => 'clean.city010@gmail.com',
+        'email' => 'admin@luxemotors.com',
         'password' => \Hash::make('password'),
         'user_type' => 'admin',
         'email_verified_at' => now(),
@@ -188,5 +192,13 @@ Route::get('/create-admin-now', function () {
         'locked_until' => null,
     ]);
     
-    return 'Admin created! Email: clean.city010@gmail.com, Password: password';
+    // Create corresponding Admin record
+    $admin = \App\Models\Admin::create([
+        'user_id' => $user->id,
+        'permissions' => json_encode(['*']), // Full permissions
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    
+    return 'Complete admin created! Email: admin@luxemotors.com, Password: password';
 });
