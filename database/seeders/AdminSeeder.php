@@ -13,23 +13,22 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
-        // Check if admin already exists
-        $adminExists = User::where('email', 'admin@luxemotors.com')->exists();
+        // Delete existing admin if exists and recreate
+        User::where('email', 'admin@luxemotors.com')->delete();
         
-        if (!$adminExists) {
-            User::create([
-                'name' => 'LuxeMotors Admin',
-                'email' => 'admin@luxemotors.com',
-                'password' => Hash::make('Admin@123'),
-                'user_type' => 'admin',
-                'email_verified_at' => now(),
-            ]);
-            
-            echo "Admin user created successfully!\n";
-            echo "Email: admin@luxemotors.com\n";
-            echo "Password: Admin@123\n";
-        } else {
-            echo "Admin user already exists!\n";
-        }
+        // Create fresh admin user
+        $admin = User::create([
+            'name' => 'LuxeMotors Admin',
+            'email' => 'admin@luxemotors.com',
+            'password' => Hash::make('password'),
+            'user_type' => 'admin',
+            'email_verified_at' => now(),
+            'failed_login_attempts' => 0,
+            'locked_until' => null,
+        ]);
+        
+        echo "Fresh admin user created successfully!\n";
+        echo "Email: admin@luxemotors.com\n";
+        echo "Password: password\n";
     }
 }
