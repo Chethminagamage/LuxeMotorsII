@@ -41,8 +41,7 @@ docker-compose*.yml
 *.md
 README*
 
-# Railway config (copied separately)
-railway/
+# Railway config files are needed for build
 
 # Tests
 tests/

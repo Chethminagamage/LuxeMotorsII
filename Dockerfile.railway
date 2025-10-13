@@ -1,87 +1,77 @@
-# Railway.app Optimized Dockerfile
-FROM php:8.2-fpm-alpine
+# Simple Railway Dockerfile for LuxeMotors
+FROM php:8.2-apache
 
 # Install system dependencies
-RUN apk add --no-cache \
-    build-base \
+RUN apt-get update && apt-get install -y \
     libpng-dev \
-    libjpeg-turbo-dev \
-    freetype-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
     libzip-dev \
     zip \
     unzip \
     git \
     curl \
-    oniguruma-dev \
-    nginx \
-    supervisor \
+    libssl-dev \
+    pkg-config \
     nodejs \
     npm \
-    autoconf \
-    pkgconfig \
-    openssl-dev
+    && rm -rf /var/lib/apt/lists/*
 
 # Install PHP extensions
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg
 RUN docker-php-ext-install pdo pdo_mysql mbstring zip exif pcntl gd
 
 # Install MongoDB extension
-RUN pecl install mongodb
-RUN docker-php-ext-enable mongodb
+RUN pecl install mongodb && docker-php-ext-enable mongodb
 
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
+# Enable Apache modules
+RUN a2enmod rewrite headers
+
 # Set working directory
 WORKDIR /var/www/html
 
-# Create necessary directories first
-RUN mkdir -p /var/log/supervisor /var/run /etc/nginx/http.d /etc/supervisor/conf.d
+# Copy application files
+COPY . .
 
-# Copy Railway configuration files first
-COPY railway/nginx.conf /etc/nginx/http.d/default.conf
-COPY railway/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+# Install dependencies
+RUN composer install --no-dev --optimize-autoloader --no-interaction
+RUN npm install && npm run build
 
-# Create startup script inline
-RUN echo '#!/bin/sh' > /usr/local/bin/start.sh && \
+# Configure Apache
+RUN echo '<VirtualHost *:${PORT}>' > /etc/apache2/sites-available/000-default.conf && \
+    echo '    ServerAdmin webmaster@localhost' >> /etc/apache2/sites-available/000-default.conf && \
+    echo '    DocumentRoot /var/www/html/public' >> /etc/apache2/sites-available/000-default.conf && \
+    echo '    <Directory /var/www/html/public>' >> /etc/apache2/sites-available/000-default.conf && \
+    echo '        AllowOverride All' >> /etc/apache2/sites-available/000-default.conf && \
+    echo '        Require all granted' >> /etc/apache2/sites-available/000-default.conf && \
+    echo '    </Directory>' >> /etc/apache2/sites-available/000-default.conf && \
+    echo '    ErrorLog ${APACHE_LOG_DIR}/error.log' >> /etc/apache2/sites-available/000-default.conf && \
+    echo '    CustomLog ${APACHE_LOG_DIR}/access.log combined' >> /etc/apache2/sites-available/000-default.conf && \
+    echo '</VirtualHost>' >> /etc/apache2/sites-available/000-default.conf
+
+# Set proper permissions
+RUN chown -R www-data:www-data /var/www/html && \
+    chmod -R 755 /var/www/html/storage /var/www/html/bootstrap/cache
+
+# Create startup script
+RUN echo '#!/bin/bash' > /usr/local/bin/start.sh && \
     echo 'set -e' >> /usr/local/bin/start.sh && \
-    echo 'echo "🚀 Starting LuxeMotors on Railway..."' >> /usr/local/bin/start.sh && \
     echo 'export PORT=${PORT:-80}' >> /usr/local/bin/start.sh && \
-    echo 'echo "📍 Port configured: $PORT"' >> /usr/local/bin/start.sh && \
-    echo 'sed -i "s/listen 80;/listen $PORT;/" /etc/nginx/http.d/default.conf' >> /usr/local/bin/start.sh && \
-    echo 'echo "⚙️ Configuring Laravel..."' >> /usr/local/bin/start.sh && \
+    echo 'export APACHE_RUN_USER=www-data' >> /usr/local/bin/start.sh && \
+    echo 'export APACHE_RUN_GROUP=www-data' >> /usr/local/bin/start.sh && \
+    echo 'export APACHE_LOG_DIR=/var/log/apache2' >> /usr/local/bin/start.sh && \
+    echo 'export APACHE_LOCK_DIR=/var/lock/apache2' >> /usr/local/bin/start.sh && \
+    echo 'export APACHE_PID_FILE=/var/run/apache2.pid' >> /usr/local/bin/start.sh && \
     echo 'cd /var/www/html' >> /usr/local/bin/start.sh && \
     echo 'php artisan key:generate --force || true' >> /usr/local/bin/start.sh && \
     echo 'php artisan storage:link || true' >> /usr/local/bin/start.sh && \
     echo 'php artisan config:cache || true' >> /usr/local/bin/start.sh && \
-    echo 'php artisan route:cache || true' >> /usr/local/bin/start.sh && \
-    echo 'php artisan view:cache || true' >> /usr/local/bin/start.sh && \
-    echo 'chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache' >> /usr/local/bin/start.sh && \
-    echo 'chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache' >> /usr/local/bin/start.sh && \
-    echo 'echo "✅ Laravel configuration complete!"' >> /usr/local/bin/start.sh && \
-    echo 'echo "🎯 Starting services..."' >> /usr/local/bin/start.sh && \
-    echo 'exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf' >> /usr/local/bin/start.sh && \
+    echo 'apache2-foreground' >> /usr/local/bin/start.sh && \
     chmod +x /usr/local/bin/start.sh
 
-# Copy composer files
-COPY composer.json composer.lock ./
+EXPOSE $PORT
 
-# Copy application code (needed for artisan commands)  
-COPY . .
-
-# Install Node dependencies and build frontend assets
-RUN npm install && npm run build
-
-# Install PHP dependencies (after copying artisan file)
-RUN composer install --no-dev --optimize-autoloader --no-interaction
-
-# Set proper permissions
-RUN chown -R www-data:www-data /var/www/html
-RUN chmod -R 755 /var/www/html/storage
-RUN chmod -R 755 /var/www/html/bootstrap/cache
-
-# Expose port (Railway will set the PORT environment variable)
-EXPOSE 80
-
-# Use startup script as entry point
 CMD ["/usr/local/bin/start.sh"]
