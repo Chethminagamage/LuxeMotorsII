@@ -5,12 +5,13 @@ FROM php:8.2-cli
 RUN apt-get update && apt-get install -y \
     libzip-dev \
     libonig-dev \
+    libsqlite3-dev \
     unzip \
     git \
     curl \
     nodejs \
     npm \
-    && docker-php-ext-install pdo pdo_mysql mbstring zip \
+    && docker-php-ext-install pdo pdo_mysql pdo_sqlite mbstring zip \
     && pecl install mongodb && docker-php-ext-enable mongodb \
     && rm -rf /var/lib/apt/lists/*
 
@@ -36,8 +37,26 @@ RUN chmod -R 777 storage bootstrap/cache
 RUN php artisan key:generate --force || echo "Key generation skipped"
 RUN php artisan config:clear || echo "Config clear skipped"
 
-# Create simple startup script
-RUN echo '#!/bin/bash\ncd /var/www/html\nphp artisan serve --host=0.0.0.0 --port=${PORT:-80}' > /start.sh && chmod +x /start.sh
+# Create startup script with proper database handling
+RUN echo '#!/bin/bash\n\
+cd /var/www/html\n\
+\n\
+# Wait for databases to be ready\n\
+echo "Waiting for databases..."\n\
+sleep 10\n\
+\n\
+# Generate app key if needed\n\
+php artisan key:generate --force || echo "Key exists"\n\
+\n\
+# Clear caches\n\
+php artisan config:clear\n\
+php artisan cache:clear || echo "Cache clear skipped"\n\
+\n\
+# Run migrations on MySQL\n\
+php artisan migrate --force || echo "Migration failed - database may not be ready"\n\
+\n\
+# Start server\n\
+php artisan serve --host=0.0.0.0 --port=${PORT:-80}' > /start.sh && chmod +x /start.sh
 
 EXPOSE $PORT
 
