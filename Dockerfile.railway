@@ -35,21 +35,17 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 # Set working directory
 WORKDIR /var/www/html
 
-# Copy package.json and install Node dependencies
-COPY package.json package-lock.json* ./
-RUN npm install
-
-# Copy composer files
+# Copy composer files first
 COPY composer.json composer.lock ./
 
-# Install PHP dependencies
-RUN composer install --no-dev --optimize-autoloader --no-interaction
-
-# Copy application code
+# Copy application code (needed for artisan commands)
 COPY . .
 
-# Build frontend assets
-RUN npm run build
+# Install Node dependencies and build frontend assets
+RUN npm install && npm run build
+
+# Install PHP dependencies (after copying artisan file)
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
 # Set proper permissions
 RUN chown -R www-data:www-data /var/www/html

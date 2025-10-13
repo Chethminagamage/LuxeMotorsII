@@ -1,0 +1,53 @@
+# Node modules and build artifacts
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Composer
+/vendor/
+
+# Laravel specific
+.env
+.env.local
+.env.production
+.env.staging
+storage/app/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+bootstrap/cache/*
+
+# IDE and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Git
+.git/
+.gitignore
+
+# Docker
+Dockerfile
+Dockerfile.*
+docker-compose*.yml
+
+# Documentation
+*.md
+README*
+
+# Tests
+tests/
+phpunit.xml
+.phpunit.result.cache
+
+# Other build artifacts
+.sass-cache/
+public/hot
+public/storage
+mix-manifest.json
